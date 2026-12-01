@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useActionState, useEffect, useRef, useState } from "react";
+import { type ComponentProps, type ReactNode, useActionState, useEffect, useRef, useState } from "react";
 import { buttonClass, smallFieldClass } from "@/components/ui";
 import { addPeriods, deletePeriod, updatePeriod, type SelfActionState } from "./actions";
 
@@ -12,7 +12,22 @@ const DEFAULT_TO = "17:00";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 const MINUTES = Array.from({ length: 12 }, (_, i) => pad(i * 5));
-const selectClass = "h-9 w-[3.6rem] rounded-full border border-field bg-white px-2 text-sm text-ink focus:outline-hidden focus:ring-2 focus:ring-accent";
+const selectClass =
+  "h-9 w-[4.4rem] cursor-pointer appearance-none rounded-full border border-field bg-white ps-3 pe-7 text-sm text-ink hover:border-accent focus:outline-hidden focus:ring-2 focus:ring-accent disabled:cursor-not-allowed disabled:opacity-60";
+
+/** A list of choices with a clear arrow of its own: the browser's arrow is small and sits on the value. */
+function Select({ children, ...props }: ComponentProps<"select">) {
+  return (
+    <span className="relative inline-flex">
+      <select {...props} className={selectClass}>
+        {children}
+      </select>
+      <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" className="pointer-events-none absolute end-2 top-1/2 -translate-y-1/2 text-accent" fill="currentColor">
+        <path d="M5.2 7.2a1 1 0 0 1 1.4 0L10 10.6l3.4-3.4a1 1 0 1 1 1.4 1.4l-4.1 4.1a1 1 0 0 1-1.4 0L5.2 8.6a1 1 0 0 1 0-1.4Z" />
+      </svg>
+    </span>
+  );
+}
 const dateClass = `${smallFieldClass} w-[9.5rem]`;
 const noteClass = `${smallFieldClass} w-full min-w-0`;
 
@@ -39,23 +54,23 @@ function TimeSelect({ id, name, label, initial, end = false, autoFocus = false, 
   const minutes = MINUTES.includes(minute) ? MINUTES : [...MINUTES, minute].sort();
   const value = hour ? `${hour}:${hour === "24" ? "00" : minute}` : "";
   return (
-    <span className="inline-flex items-center gap-0.5" dir="ltr" role="group" aria-label={label}>
-      <select id={id} aria-label={`${label} · שעה`} value={hour} autoFocus={autoFocus} onChange={(e) => setHour(e.target.value)} className={selectClass}>
+    <span className="inline-flex items-center gap-1" dir="ltr" role="group" aria-label={label}>
+      <Select id={id} aria-label={`${label} · שעה`} value={hour} autoFocus={autoFocus} onChange={(e) => setHour(e.target.value)}>
         <option value="">--</option>
         {hours.map((h) => (
           <option key={h} value={h}>
             {h}
           </option>
         ))}
-      </select>
-      <span aria-hidden="true">:</span>
-      <select aria-label={`${label} · דקות`} value={hour === "24" ? "00" : minute} disabled={hour === "24"} onChange={(e) => setMinute(e.target.value)} className={selectClass}>
+      </Select>
+      <span aria-hidden="true" className="font-bold">:</span>
+      <Select aria-label={`${label} · דקות`} value={hour === "24" ? "00" : minute} disabled={hour === "24"} onChange={(e) => setMinute(e.target.value)}>
         {minutes.map((m) => (
           <option key={m} value={m}>
             {m}
           </option>
         ))}
-      </select>
+      </Select>
       <input type="hidden" name={name} value={value} form={form} />
     </span>
   );
@@ -73,7 +88,7 @@ function NewLine({ index, first }: { index: number; first: boolean }) {
         <TimeSelect id={`from-new${k}`} name={`from${k}`} label={`משעה${index ? ` (טווח ${index + 1})` : ""}`} initial={first ? DEFAULT_FROM : ""} />
       </span>
       <span className="flex items-center gap-1.5 text-sm">
-        <span className="text-xs text-muted sm:sr-only">עד</span>
+        <span className="text-sm font-medium text-muted">עד</span>
         <TimeSelect id={`to-new${k}`} name={`to${k}`} label={`עד שעה${index ? ` (טווח ${index + 1})` : ""}`} initial={first ? DEFAULT_TO : ""} end />
       </span>
       <input name={`note${k}`} maxLength={500} placeholder="הערה" aria-label={`הערה${index ? ` (טווח ${index + 1})` : ""}`} className={`${noteClass} basis-full sm:basis-auto`} />
@@ -171,6 +186,20 @@ function Trash() {
   );
 }
 
+function Check() {
+  return (
+    <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M4.5 10.5 8.5 14.5 15.5 6" />
+    </svg>
+  );
+}
+
+/** Save: filled, so it reads at a glance as the way to keep the change. */
+const saveButton =
+  "inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-brand text-white shadow-sm hover:bg-brand-hover focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 disabled:opacity-50";
+const cancelButton =
+  "inline-flex size-9 shrink-0 items-center justify-center rounded-full border border-field bg-white text-muted hover:text-ink focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-accent";
+
 const iconButton = "inline-flex size-8 shrink-0 items-center justify-center rounded-full text-muted hover:bg-accent/10 hover:text-accent focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-accent";
 
 /**
@@ -192,15 +221,16 @@ function EntryRow({ row, minDay, today }: { row: SheetRow; minDay: string; today
   const formId = `edit-${row.id}`;
 
   const cell = (field: Field, shown: ReactNode, editor: ReactNode, className = "") => (
-    <div className={`flex min-w-0 items-center gap-1 ${className}`}>
-      {PHONE_LABEL[field] ? <span className="text-xs text-muted sm:hidden">{PHONE_LABEL[field]}</span> : <span className="sr-only sm:hidden">{FIELD_LABEL[field]}:</span>}
+    // While open, a field takes the phone's whole line (the next fields move down); wide screens keep one row.
+    <div className={`flex min-w-0 items-center ${editing === field ? "col-span-3 gap-2 py-1 md:col-span-1" : `gap-1 ${className}`}`}>
+      {PHONE_LABEL[field] ? <span className="text-xs text-muted md:hidden">{PHONE_LABEL[field]}</span> : <span className="sr-only md:hidden">{FIELD_LABEL[field]}:</span>}
       {editing === field ? (
         <>
           {editor}
-          <button key="save" type="submit" form={formId} disabled={saving} className={`${iconButton} text-success`} aria-label={`שמירת ${FIELD_LABEL[field]} · ${label}`}>
-            ✓
+          <button key="save" type="submit" form={formId} disabled={saving} className={saveButton} aria-label={`שמירת ${FIELD_LABEL[field]} · ${label}`}>
+            <Check />
           </button>
-          <button key="cancel" type="button" onClick={() => setEditing(null)} className={iconButton} aria-label={`ביטול העריכה · ${label}`}>
+          <button key="cancel" type="button" onClick={() => setEditing(null)} className={cancelButton} aria-label={`ביטול העריכה · ${label}`}>
             ✕
           </button>
         </>
@@ -217,7 +247,7 @@ function EntryRow({ row, minDay, today }: { row: SheetRow; minDay: string; today
   );
 
   return (
-    <li className="grid grid-cols-[1fr_1fr_auto] items-center gap-x-2 border-b border-line py-1.5 text-sm sm:grid-cols-[9.5rem_9rem_9rem_3.5rem_minmax(8rem,1fr)_2rem]">
+    <li className="grid grid-cols-[1fr_1fr_auto] items-center gap-x-2 border-b border-line py-1.5 text-sm md:col-span-6 md:grid-cols-subgrid md:gap-x-5">
       <form id={formId} action={editAction} className="hidden">
         <input type="hidden" name="id" value={row.id} />
         {editing !== "date" ? <input type="hidden" name="date" value={row.workDate} /> : null}
@@ -229,7 +259,7 @@ function EntryRow({ row, minDay, today }: { row: SheetRow; minDay: string; today
         "date",
         <span className="font-medium">{row.dayText}</span>,
         <input form={formId} name="date" type="date" required defaultValue={row.workDate} max={today} min={minDay} aria-label={`תאריך · ${label}`} autoFocus className={`${smallFieldClass} w-[9.5rem]`} dir="ltr" />,
-        "col-span-2 sm:col-span-1",
+        "col-span-2 md:col-span-1",
       )}
       {cell("from", <span dir="ltr">{row.from}</span>, <TimeSelect form={formId} id={`${formId}-from`} name="from" label={`משעה · ${label}`} initial={row.from} autoFocus />)}
       {cell("to", <span dir="ltr">{row.to}</span>, <TimeSelect form={formId} id={`${formId}-to`} name="to" label={`עד שעה · ${label}`} initial={row.to} end autoFocus />)}
@@ -237,17 +267,17 @@ function EntryRow({ row, minDay, today }: { row: SheetRow; minDay: string; today
         <span className="tabular-nums" dir="ltr">
           {row.hours}
         </span>
-        <span className="text-xs text-muted sm:hidden">שעות</span>
+        <span className="text-xs text-muted md:hidden">שעות</span>
       </div>
       {cell(
         "note",
         row.note ? row.note : <span className="text-muted">—</span>,
         <input form={formId} name="note" maxLength={500} defaultValue={row.note} aria-label={`הערה · ${label}`} autoFocus className={noteClass} />,
-        "col-span-3 sm:col-span-1",
+        "col-span-3 md:col-span-1",
       )}
       <form
         action={deleteAction}
-        className="col-start-3 row-start-1 justify-self-end sm:col-start-auto sm:row-start-auto"
+        className="col-start-3 row-start-1 justify-self-end md:col-start-auto md:row-start-auto"
         onSubmit={(e) => {
           if (!window.confirm(`למחוק את הטווח ${label}? המחיקה תירשם בהיסטוריית העריכות`)) e.preventDefault();
         }}
@@ -257,8 +287,8 @@ function EntryRow({ row, minDay, today }: { row: SheetRow; minDay: string; today
           <Trash />
         </button>
       </form>
-      <Status state={editState} className="col-span-3 empty:hidden sm:col-span-6" />
-      <Status state={deleteState} className="col-span-3 empty:hidden sm:col-span-6" />
+      <Status state={editState} className="col-span-3 empty:hidden md:col-span-6" />
+      <Status state={deleteState} className="col-span-3 empty:hidden md:col-span-6" />
     </li>
   );
 }
@@ -266,8 +296,8 @@ function EntryRow({ row, minDay, today }: { row: SheetRow; minDay: string; today
 /** The month's reports as one compact sheet: a line per period, newest day first. */
 export function EntriesSheet({ rows, minDay, today }: { rows: SheetRow[]; minDay: string; today: string }) {
   return (
-    <div className="rounded-card border border-line bg-white px-3 sm:px-4">
-      <div aria-hidden="true" className="hidden grid-cols-[9.5rem_9rem_9rem_3.5rem_minmax(8rem,1fr)_2rem] gap-x-2 border-b border-line py-2 text-xs font-medium text-muted sm:grid">
+    <div className="rounded-card border border-line bg-white px-3 md:grid md:grid-cols-[auto_auto_auto_auto_minmax(8rem,1fr)_auto] md:gap-x-5 md:px-4">
+      <div aria-hidden="true" className="hidden border-b border-line py-2 text-xs font-medium text-muted md:col-span-6 md:grid md:grid-cols-subgrid">
         <span>תאריך</span>
         <span>משעה</span>
         <span>עד שעה</span>
@@ -275,7 +305,7 @@ export function EntriesSheet({ rows, minDay, today }: { rows: SheetRow[]; minDay
         <span>הערה</span>
         <span />
       </div>
-      <ul aria-label="הדיווחים בחודש" className="[&>li:last-child]:border-b-0">
+      <ul aria-label="הדיווחים בחודש" className="md:col-span-6 md:grid md:grid-cols-subgrid [&>li:last-child]:border-b-0">
         {rows.map((r) => (
           <EntryRow key={r.id} row={r} minDay={minDay} today={today} />
         ))}
