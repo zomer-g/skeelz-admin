@@ -4,7 +4,7 @@
  * feeds them, and `windows.test.ts` pins every rule.
  */
 
-export const TIME_SOURCES = ["demo", "sheet", "api", "manual"] as const;
+export const TIME_SOURCES = ["demo", "sheet", "api", "manual", "self"] as const;
 export type TimeSource = (typeof TIME_SOURCES)[number];
 
 /**
@@ -40,7 +40,7 @@ export interface TimeWindow {
 export interface WorkWindow extends TimeWindow {
   /** Some of it comes from the demo timesheet. */
   demo: boolean;
-  /** The sources of the rows merged into it (demo, sheet, api, manual). */
+  /** The sources of the rows merged into it (demo, sheet, api, manual, self). */
   sources?: string[];
 }
 
@@ -85,12 +85,22 @@ export interface Entry extends TimeWindow {
 }
 
 /**
- * A real timesheet wins over the demo: for an employee and a day that has rows from any other
- * source, that day's demo rows are left out, so loading the real file never counts a day twice.
+ * Which rows count, per employee and Israel day (docs/staff.md): the employee's own report ('self',
+ * entered on /timesheet) beats every other source; otherwise a real timesheet ('sheet', 'api',
+ * 'manual') beats the demo. So a day reported both in the app and in the Google Sheet, or loaded both
+ * as a file and as the demo, is never counted twice.
  */
+export function sourceRank(source: string): number {
+  return source === "self" ? 2 : source === "demo" ? 0 : 1;
+}
+
 export function preferReal<T extends Entry>(entries: readonly T[]): T[] {
-  const real = new Set(entries.filter((e) => e.source !== "demo").map((e) => `${e.userId}|${e.workDate}`));
-  return entries.filter((e) => e.source !== "demo" || !real.has(`${e.userId}|${e.workDate}`));
+  const best = new Map<string, number>();
+  for (const e of entries) {
+    const key = `${e.userId}|${e.workDate}`;
+    best.set(key, Math.max(best.get(key) ?? 0, sourceRank(e.source)));
+  }
+  return entries.filter((e) => sourceRank(e.source) === best.get(`${e.userId}|${e.workDate}`));
 }
 
 /** One employee's windows, overlapping or touching ones merged, so no minute is counted twice. Sorted by start. */

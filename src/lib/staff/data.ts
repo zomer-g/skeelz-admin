@@ -151,7 +151,7 @@ export interface StaffMonthRow extends MonthCounts {
   sfName: string | null;
   /** Cases opened in the month that the employee owns, by type, most first; empty when not linked to Salesforce. */
   cases: OwnedCases[];
-  /** Hours in the employee's timesheet that month (sheet, api or manual rows; never the demo), overlaps counted once. */
+  /** Hours in the employee's timesheet that month (self, sheet, api or manual rows; never the demo), overlaps counted once. */
   sheetHours: number;
   /** Some of those hours come from a timesheet rebuilt after the fact (RECONSTRUCTED_NOTE), not a report handed in. */
   sheetReconstructed: boolean;
@@ -159,7 +159,7 @@ export interface StaffMonthRow extends MonthCounts {
 
 /**
  * Timesheet hours per employee for one month, by the window's Israel work day. Only real rows
- * (sheet / api / manual): the demo timesheet is made up from Salesforce activity and is never hours
+ * (self / sheet / api / manual; a day the employee reported themself counts only that report): the demo timesheet is made up from Salesforce activity and is never hours
  * worked. Windows that overlap (two imports of the same day) are merged so no minute counts twice.
  */
 async function timesheetHours(month: string): Promise<Map<string, { hours: number; reconstructed: boolean }>> {
@@ -168,7 +168,8 @@ async function timesheetHours(month: string): Promise<Map<string, { hours: numbe
     .from(staffTimeEntries)
     .where(and(ne(staffTimeEntries.source, "demo"), gte(staffTimeEntries.workDate, `${month}-01`), lt(staffTimeEntries.workDate, nextMonthStart(month))));
   const byUser = new Map<string, typeof rows>();
-  for (const r of rows) byUser.set(r.userId, [...(byUser.get(r.userId) ?? []), r]);
+  // The employee's own report ('self') hides that day's rows from the other sources (preferReal).
+  for (const r of preferReal(rows)) byUser.set(r.userId, [...(byUser.get(r.userId) ?? []), r]);
   const out = new Map<string, { hours: number; reconstructed: boolean }>();
   for (const [userId, list] of byUser) {
     const ms = mergeWindows(list).reduce((t, w) => t + (w.end.getTime() - w.start.getTime()), 0);
@@ -361,7 +362,7 @@ export async function loadEmployeeTimesheet(userId: string, month: string | null
     .from(staffTimeEntries)
     .where(eq(staffTimeEntries.userId, userId))
     .orderBy(asc(staffTimeEntries.startAt));
-  const real = rows.filter((r) => r.source !== "demo");
+  const real = preferReal(rows.map((r) => ({ ...r, userId }))).filter((r) => r.source !== "demo");
   const byMonthRows = new Map<string, typeof real>();
   for (const r of real) byMonthRows.set(r.workDate.slice(0, 7), [...(byMonthRows.get(r.workDate.slice(0, 7)) ?? []), r]);
   const byMonth = new Map<string, { hours: number; reconstructed: boolean }>();

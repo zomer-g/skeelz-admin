@@ -32,6 +32,11 @@ export interface SessionUser {
    * role — check it with requireStaffManager / pageAuthStaff, never with a role (docs/staff.md).
    */
   staffManager: boolean;
+  /**
+   * Linked to a Salesforce user (users.sf_user_id), so reports their own hours at /timesheet. Only shows
+   * the nav entry: the page and its actions check again (src/lib/staff/self.ts).
+   */
+  timesheet: boolean;
 }
 
 export type Session =
@@ -158,6 +163,7 @@ async function resolveUser(identity: Identity): Promise<SessionUser | null> {
     previewing: false,
     envAdmin: isEnvAdmin,
     staffManager: effectiveStaffManager({ stored: row.staffManager, envAdmin: isEnvAdmin, previewing: false }),
+    timesheet: Boolean(row.sfUserId),
   };
 }
 

@@ -5,7 +5,7 @@ import { BarList } from "@/components/dashboard/BarList";
 import { Badge, Card, formatDateTime, PageHeader, Table } from "@/components/ui";
 import { pageAuthStaff } from "@/lib/auth/guard";
 import { loadEmployeeHours, loadEmployeeTimesheet, loadOwnedCases, loadSfActivity } from "@/lib/staff/data";
-import { RECONSTRUCTED_NOTE } from "@/lib/staff/timesheet";
+import { loadSelfEditLog, RECONSTRUCTED_NOTE } from "@/lib/staff/timesheet";
 import { dayLabel, fmtCount, fmtHours, monthLabel } from "../format";
 
 export const metadata: Metadata = { title: "שעות עובד" };
@@ -13,8 +13,13 @@ export const dynamic = "force-dynamic";
 
 const UUID_RE = /^[0-9a-f-]{36}$/i;
 const SF_KIND = { email: "מייל", call: "שיחה", task: "משימה" } as const;
-const SOURCE_LABEL: Record<string, string> = { sheet: "דוח שהוגש", api: "מערכת שעות", manual: "הזנה ידנית", demo: "דמו" };
+const SOURCE_LABEL: Record<string, string> = { self: "דיווח עצמי", sheet: "דוח שהוגש", api: "מערכת שעות", manual: "הזנה ידנית", demo: "דמו" };
 const TIME = new Intl.DateTimeFormat("he-IL", { timeZone: "Asia/Jerusalem", hour: "2-digit", minute: "2-digit" });
+
+const EDIT_LABEL: Record<string, string> = { created: "נוסף", updated: "שונה", deleted: "נמחק" };
+/** A self-reported period as the edit log keeps it: "3.11.2026 09:00–13:30 · note". */
+const snapshotText = (s: { workDate: string; from: string; to: string; note: string | null } | null) =>
+  s ? `${dayLabel(s.workDate)} ${s.from}–${s.to}${s.note ? ` · ${s.note}` : ""}` : "—";
 
 /** The last Israel day of a month, "2026-10" → "2026-10-31". */
 const lastDay = (month: string) => {
@@ -33,11 +38,12 @@ export default async function EmployeeHoursPage({ params, searchParams }: { para
   if (!data) notFound();
   const { person, byMonth, months, summary, tasks } = data;
   const sf = data.month ? byMonth.find((m) => m.month === data.month) : null;
-  const [[activity, owned], sheet] = await Promise.all([
+  const [[activity, owned], sheet, edits] = await Promise.all([
     person.sfUserId
       ? Promise.all([loadSfActivity(person.sfUserId, data.month), loadOwnedCases([person], data.month).then((m) => m.get(person.id) ?? [])])
       : Promise.resolve([null, null] as const),
     loadEmployeeTimesheet(person.id, data.month, RECONSTRUCTED_NOTE),
+    loadSelfEditLog(person.id, data.month),
   ]);
   const sheetMonth = data.month ? sheet.byMonth.get(data.month) : undefined;
   const sheetAll = [...sheet.byMonth.values()].reduce((t, m) => t + m.hours, 0);
@@ -173,6 +179,25 @@ export default async function EmployeeHoursPage({ params, searchParams }: { para
                   <td className="px-3 py-2 tabular-nums">{TIME.format(w.end)}</td>
                   <td className="px-3 py-2 tabular-nums">{fmtHours((w.end.getTime() - w.start.getTime()) / 3_600_000)}</td>
                   <td className="px-3 py-2">{w.reconstructed ? <Badge tone="warning">שחזור</Badge> : (SOURCE_LABEL[w.source] ?? w.source)}</td>
+                </tr>
+              ))}
+            </Table>
+          </Card>
+        ) : null}
+
+        {edits.length ? (
+          <Card title={`היסטוריית עריכות בדיווח העצמי · ${period}`} level={2}>
+            <p className="mb-4 text-sm text-muted">
+              כל הוספה, שינוי ומחיקה שהעובד עשה בדיווח השעות שלו (דיווח שעות), לימים של התקופה: מתי, מי, ומה היה לפני ואחרי. היומן לא ניתן לשינוי או למחיקה.
+            </p>
+            <Table head={["מתי", "פעולה", "לפני", "אחרי", "על ידי"]} caption={`היסטוריית העריכות של ${title}`}>
+              {edits.map((r) => (
+                <tr key={r.id}>
+                  <td className="px-3 py-2 whitespace-nowrap">{formatDateTime(r.at)}</td>
+                  <td className="px-3 py-2">{EDIT_LABEL[r.action] ?? r.action}</td>
+                  <td className="px-3 py-2">{snapshotText(r.before)}</td>
+                  <td className="px-3 py-2">{snapshotText(r.after)}</td>
+                  <td className="px-3 py-2 break-all">{r.actorEmail}</td>
                 </tr>
               ))}
             </Table>

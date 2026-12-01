@@ -10,7 +10,7 @@ A new service worker, push or offline cache needs a new decision and a privacy r
 
 - `src/app/manifest.ts`: `id`, `name`, `description`, `categories`, icons from `public/icons` (rendered from
   `app/icon.svg`, plus a maskable one), and `shortcuts` (דשבורד `/`, משרות `/positions`, הגשות `/applications`,
-  מועמדים `/candidates`). The manifest is the same for everyone, so shortcuts point only at viewer screens; each
+  מועמדים `/candidates`, דיווח שעות `/timesheet`; someone not linked to an employee sees an explanation there). The manifest is the same for everyone, so shortcuts point only at viewer screens; each
   screen still runs `pageAuth`. No `screenshots`: real ones would show people's data.
 - iPhone: `appleWebApp` in the root layout and `app/apple-icon.png`; theme colour in the root layout's `viewport`.
 - `InstallApp` (`src/components/pwa/InstallApp.tsx`), in the footer: a "התקנת האפליקציה" button when the browser

@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  bigint,
   bigserial,
   boolean,
   check,
@@ -85,8 +86,9 @@ export const staffWorkItems = pgTable(
 /**
  * Staff data (docs/staff.md): one employee's work window from a timesheet, from-hour to-hour on an
  * Israel day. `source`: 'demo' (a fictitious timesheet built from the employee's own Salesforce
- * tasks), 'sheet' (a real file loaded on /staff/windows), 'api' or 'manual'. Read only by
- * src/lib/staff/timesheet.ts behind requireStaffManager / pageAuthStaff.
+ * tasks), 'sheet' (a real file loaded on /staff/windows), 'api', 'manual', or 'self' (the employee's own
+ * report on /timesheet). Read by src/lib/staff/timesheet.ts and data.ts behind requireStaffManager /
+ * pageAuthStaff, and — the employee's own 'self' rows only — by src/lib/staff/self.ts.
  */
 export const staffTimeEntries = pgTable(
   "staff_time_entries",
@@ -105,10 +107,50 @@ export const staffTimeEntries = pgTable(
   },
   (t) => [
     index("staff_time_entries_user_start_idx").on(t.userId, t.startAt),
-    check("staff_time_entries_source_check", sql`${t.source} in ('demo', 'sheet', 'api', 'manual')`),
+    check("staff_time_entries_source_check", sql`${t.source} in ('demo', 'sheet', 'api', 'manual', 'self')`),
     check("staff_time_entries_order_check", sql`${t.endAt} > ${t.startAt}`),
   ],
 );
+
+/**
+ * Staff data (docs/staff.md, "דיווח שעות עצמי"): every change to an employee's own timesheet rows
+ * (source 'self'): who, when, and the row before and after. Append-only in the database (a trigger,
+ * migration 0035: no UPDATE, DELETE or TRUNCATE). No foreign keys, so removing a user or a row never
+ * touches the history. Read by the employee (their own, src/lib/staff/self.ts) and by staff managers
+ * (src/lib/staff/timesheet.ts).
+ */
+export const staffTimeEntryLog = pgTable(
+  "staff_time_entry_log",
+  {
+    id: bigserial("id", { mode: "number" }).primaryKey(),
+    at: ts("at").notNull().defaultNow(),
+    /** The employee whose timesheet changed. */
+    userId: uuid("user_id").notNull(),
+    /** Who made the change (today always the employee themself). */
+    actorId: uuid("actor_id").notNull(),
+    actorEmail: text("actor_email").notNull(),
+    /** created | updated | deleted */
+    action: text("action").notNull(),
+    entryId: bigint("entry_id", { mode: "number" }).notNull(),
+    workDate: date("work_date", { mode: "string" }).notNull(),
+    /** The row before the change (null when created): { workDate, from, to, note }, Israel wall time. */
+    before: jsonb("before").$type<SelfEntrySnapshot | null>(),
+    /** The row after the change (null when deleted). */
+    after: jsonb("after").$type<SelfEntrySnapshot | null>(),
+  },
+  (t) => [
+    index("staff_time_entry_log_user_idx").on(t.userId, t.at),
+    check("staff_time_entry_log_action_check", sql`${t.action} in ('created', 'updated', 'deleted')`),
+  ],
+);
+
+/** One self-reported period as the edit log keeps it: Israel day and wall-clock times, so it reads as entered. */
+export interface SelfEntrySnapshot {
+  workDate: string;
+  from: string;
+  to: string;
+  note: string | null;
+}
 
 /**
  * Google Sheets the timesheets are pulled from (docs/staff.md, "משיכה מגוגל שיטס"): a tab per employee,

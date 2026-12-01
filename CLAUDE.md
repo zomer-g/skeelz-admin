@@ -37,7 +37,7 @@ Next.js 16 (App Router) · React 19 · TypeScript · Tailwind 4 · Drizzle ORM +
   `privacy-logs`, `database-definition`, `security-procedure` — keep them true when logging, limits or retention change.
 - **External API = SKEELZ Connect** (`docs/connect-api.md`, shared with the crm and site apps; contract, scopes and limits in
   `src/lib/api/spec.ts`, which also generates `/api/v1/openapi.json` (public) and the docs page `/api-docs`). Inbound
-  `GET /api/v1/{ping,jobs,jobs/:id,metrics,metrics/applications,applications,applications/:id,candidates,site/jobs,staff/monthly,staff/employee}` through `withApiKey(path, scope, handler)`: Bearer header only,
+  `GET /api/v1/{ping,jobs,jobs/:id,metrics,metrics/applications,applications,applications/:id,candidates,site/jobs,staff/monthly,staff/employee,staff/timesheet}` through `withApiKey(path, scope, handler)`: Bearer header only,
   keys `sk_admin_…` issued at `/admin/api` (table `api_keys`, sha256 only, shown once, revocable), scopes `jobs:read`
   `metrics:read` (aggregates, incl. applications per job per day) `site-feed:read` `records:read` (one application / candidate per
   row, ids only, `src/lib/api/records.ts`) `people:read` (+ `staff:read`, see Staff data), 403 `insufficient_scope`. Every call made with a key is a row
@@ -92,11 +92,19 @@ Next.js 16 (App Router) · React 19 · TypeScript · Tailwind 4 · Drizzle ORM +
   charts per metric and per case type with their tables, `BarList`; 12-month stacked areas per employee of Cases and of
   emails (dark) / calls (light) of the same colour, `loadStaffTrend` + `StackedAreaChart`). monday tasks keep their board and when they entered Done (`done_at`, the status changed_at).
   `/staff/windows` ("פעולות ביחידת זמן", in the `StaffNav` sub-nav): timesheet windows (`staff_time_entries`, source demo | sheet | api |
-  manual, replaced per employee and source by `replaceTimeEntries`) against the `sf_task` rows created inside them; the attribution model
+  manual | self, replaced per employee and source by `replaceTimeEntries`) against the `sf_task` rows created inside them; the attribution model
   (minutes since the previous action when ≤ 45; a longer gap is a break: 15 minutes, the rest unassigned) for the per-kind figures only, while
   minutes per action (`minutesPerAction`) = timesheet minutes / every action in the range, outside the windows too, and actions per hour its reciprocal (overall: employees with a timesheet only), fitting a reconstruction to the actions (`fitWindows`: every action inside a window, the time taken from the longest breaks, splitting windows; reconstructed rows only), the always-visible methodology card and the detailed timesheet per window and action, the CV-request / employer / candidate categories and the demo
-  timesheet rules are pure functions in `src/lib/staff/windows.ts` (`windows.test.ts`). A real timesheet day hides that day's demo rows. Timesheets also come from Google Sheets: a tab per employee (first word = name), listed in `staff_sheet_sources`, shared view-only with the Google service account (`spreadsheets.readonly`), pulled by the worker every 10 minutes into source `sheet` (`src/lib/staff/gsheet.ts`, `parseHoursTab`); every day a tab lists replaces that employee's `sheet` rows of the day. A timesheet rebuilt after the fact (no report handed in) is imported with "שחזור" ticked: source `manual` + `RECONSTRUCTED_NOTE`, shown with a "דוח שעות משוחזר" banner, never as reported; the import also takes a Salesforce user id as `who`. monday also shows
-  on `/admin/integrations` (board check only) and `/admin/sync`. Employees don't see their own.
+  timesheet rules are pure functions in `src/lib/staff/windows.ts` (`windows.test.ts`). Per employee and day, `self` beats sheet/api/manual, which beat demo (`preferReal`). Timesheets also come from Google Sheets: a tab per employee (first word = name), listed in `staff_sheet_sources`, shared view-only with the Google service account (`spreadsheets.readonly`), pulled by the worker every 10 minutes into source `sheet` (`src/lib/staff/gsheet.ts`, `parseHoursTab`); every day a tab lists replaces that employee's `sheet` rows of the day. A timesheet rebuilt after the fact (no report handed in) is imported with "שחזור" ticked: source `manual` + `RECONSTRUCTED_NOTE`, shown with a "דוח שעות משוחזר" banner, never as reported; the import also takes a Salesforce user id as `who`. monday also shows
+  on `/admin/integrations` (board check only) and `/admin/sync`. Employees don't see their own on these screens.
+  **Self-reported timesheet** (`/timesheet` "דיווח שעות", nav entry when `user.timesheet` = linked to a Salesforce user; docs/staff.md
+  "דיווח שעות עצמי"), replacing the Google Sheet: each employee enters their own periods (day, from, to, note; several a day, no
+  overlap, no future day, ≤ 400 days back, Israel time; pure rules in `src/lib/staff/self-rules.ts`) as `staff_time_entries` source `self`.
+  **An employee sees and changes only their own rows**: identity = the session via `selfEmployee`/`requireSelfEmployee` (a branded
+  `SelfEmployee` only `src/lib/staff/self.ts` makes), every query through `mine(me)` / `myLog(me)`, never an id from URL or form; no API,
+  no MCP (`self.test.ts`, `permissions.test.ts`). Every add/change/delete goes to `staff_time_entry_log` (who, when, before/after),
+  append-only by trigger (migration 0035, no UPDATE/DELETE/TRUNCATE, not purged); the employee sees theirs on `/timesheet`, staff
+  managers per employee on `/staff/[id]` (`loadSelfEditLog`). The activity log gets `timesheet.self_*` without the hours.
 - **Salesforce is read-only in phase 1.** The SF client must expose no write methods. Candidates/employer
   contacts = Contact, companies = Account, jobs/applications/leads = Case by RecordType.
 - **Job key:** the public site's job URL is `/job/<24-hex Mongo id>`; that id (`site_job_key`) joins SF Cases to GA4.

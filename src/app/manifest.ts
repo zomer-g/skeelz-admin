@@ -35,6 +35,8 @@ export default function manifest(): MetadataRoute.Manifest {
       { name: "משרות", url: "/positions", icons: ICON },
       { name: "הגשות", url: "/applications", icons: ICON },
       { name: "מועמדים", url: "/candidates", icons: ICON },
+      // Each employee's own hours; someone not linked to an employee sees an explanation there.
+      { name: "דיווח שעות", url: "/timesheet", icons: ICON },
     ],
   };
 }
