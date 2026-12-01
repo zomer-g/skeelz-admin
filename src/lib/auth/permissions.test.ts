@@ -51,7 +51,7 @@ describe("staff data reaches the API and MCP only behind their gates", () => {
   const MCP_ALLOWED = [join(root, "lib", "mcp", "oauth.ts"), join(root, "lib", "mcp", "staff-tools.ts")];
   const API_ALLOWED = [join(root, "lib", "api", "staff.ts"), ...sources(join(root, "app", "api", "v1", "staff"))];
   const FORBIDDEN =
-    /staffManager|staff_manager|requireStaffManager|pageAuthStaff|app\/\(app\)\/staff|@\/lib\/staff|staffWorkItems|staff_work_items|staffSourceState|mondayUserId|monday_user_id|staffTimeEntries|staff_time_entries|staffTimeEntryLog|staff_time_entry_log/;
+    /staffManager|staff_manager|requireStaffManager|pageAuthStaff|app\/\(app\)\/staff|@\/lib\/staff|staffWorkItems|staff_work_items|staffSourceState|mondayUserId|monday_user_id|staffTimeEntries|staff_time_entries|staffTimeEntryLog|staff_time_entry_log|staffTimeClock|staff_time_clock/;
 
   it("of the API code, only the staff gate and the staff routes refer to staff data", () => {
     const hits = apiDirs.flatMap(sources).filter((f) => !API_ALLOWED.includes(f) && FORBIDDEN.test(readFileSync(f, "utf8")));
@@ -100,7 +100,7 @@ describe("staff data reaches the API and MCP only behind their gates", () => {
 
   it("the dashboard's shared modules (which MCP reads too) never load the staff hours", () => {
     const shared = ["metrics", "entities", "dashboard"].map((d) => join(root, "lib", d));
-    const hits = shared.flatMap(sources).filter((f) => /@\/lib\/staff|staffWorkItems|staff_work_items|staffSourceState|staffTimeEntries|staffTimeEntryLog/.test(readFileSync(f, "utf8")));
+    const hits = shared.flatMap(sources).filter((f) => /@\/lib\/staff|staffWorkItems|staff_work_items|staffSourceState|staffTimeEntries|staffTimeEntryLog|staffTimeClock/.test(readFileSync(f, "utf8")));
     assert.deepEqual(hits, []);
   });
 });

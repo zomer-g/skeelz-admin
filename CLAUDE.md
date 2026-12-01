@@ -105,6 +105,9 @@ Next.js 16 (App Router) · React 19 · TypeScript · Tailwind 4 · Drizzle ORM +
   no MCP (`self.test.ts`, `permissions.test.ts`). Every add/change/delete goes to `staff_time_entry_log` (who, when, before/after),
   append-only by trigger (migration 0035, no UPDATE/DELETE/TRUNCATE, not purged); the employee sees theirs on `/timesheet`, staff
   managers per employee on `/staff/[id]` (`loadSelfEditLog`). The activity log gets `timesheet.self_*` without the hours.
+  A big start/stop button (`ClockButton`) keeps one running clock per employee in `staff_time_clock` (migration 0036, only via
+  `myClock(me)`); "סיום" turns it into ordinary `self` periods (to the minute, split at Israel midnight, `clockPeriods`), checked
+  and logged like manual ones; a refusal leaves the clock running.
 - **Salesforce is read-only in phase 1.** The SF client must expose no write methods. Candidates/employer
   contacts = Contact, companies = Account, jobs/applications/leads = Case by RecordType.
 - **Job key:** the public site's job URL is `/job/<24-hex Mongo id>`; that id (`site_job_key`) joins SF Cases to GA4.

@@ -119,6 +119,18 @@ export const staffTimeEntries = pgTable(
  * touches the history. Read by the employee (their own, src/lib/staff/self.ts) and by staff managers
  * (src/lib/staff/timesheet.ts).
  */
+/**
+ * The start/stop button of /timesheet (docs/staff.md, "דיווח שעות עצמי"): a clock an employee started and has
+ * not stopped yet, at most one each. Stopping turns it into ordinary `self` rows of staff_time_entries (split at
+ * Israel midnight, each logged as created) and removes it; cancelling removes it. Never read by /staff.
+ */
+export const staffTimeClock = pgTable("staff_time_clock", {
+  userId: uuid("user_id")
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  startedAt: ts("started_at").notNull(),
+});
+
 export const staffTimeEntryLog = pgTable(
   "staff_time_entry_log",
   {

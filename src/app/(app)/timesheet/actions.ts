@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { writeAudit } from "@/lib/audit";
-import { addMyPeriods, deleteMyPeriod, requireSelfEmployee, updateMyPeriod, type SaveResult } from "@/lib/staff/self";
+import { addMyPeriods, cancelMyClock, deleteMyPeriod, requireSelfEmployee, startMyClock, stopMyClock, updateMyPeriod, type SaveResult } from "@/lib/staff/self";
 import { MAX_PERIODS_PER_DAY, parseIsoDay } from "@/lib/staff/self-rules";
 
 // The employee's own timesheet (docs/staff.md, "דיווח שעות עצמי"). Every action takes the employee from the
@@ -52,4 +52,33 @@ export async function deletePeriod(_prev: SelfActionState, form: FormData): Prom
   const r = await deleteMyPeriod(me, Number(id));
   if (r.ok) void writeAudit(me.email, "timesheet.self_deleted", "self", { entry: Number(id) });
   return answer(r, "הטווח נמחק ונרשם בהיסטוריה");
+}
+
+/** The big button, first press: starts the employee's own clock. */
+export async function startClock(_prev: SelfActionState, _form: FormData): Promise<SelfActionState> {
+  const me = await requireSelfEmployee();
+  const r = await startMyClock(me);
+  if (r.ok && r.changed) void writeAudit(me.email, "timesheet.clock_started", "self");
+  return answer(r, "השעון התחיל");
+}
+
+/** The big button, second press: the time since the start becomes a report (one per day), editable like any other. */
+export async function stopClock(_prev: SelfActionState, _form: FormData): Promise<SelfActionState> {
+  const me = await requireSelfEmployee();
+  const r = await stopMyClock(me);
+  if (r.ok) void writeAudit(me.email, "timesheet.clock_stopped", "self", { periods: r.changed });
+  // Under a minute: the clock is closed and nothing is recorded, with no error (a press by mistake).
+  if (r.ok && !r.changed) {
+    revalidatePath("/timesheet");
+    return { ok: true, message: "השעון נסגר. פחות מדקה, לא נרשם דבר" };
+  }
+  return answer(r, "הזמן נרשם בדיווחים");
+}
+
+/** Stops the clock without recording anything (pressed by mistake). */
+export async function cancelClock(_prev: SelfActionState, _form: FormData): Promise<SelfActionState> {
+  const me = await requireSelfEmployee();
+  const r = await cancelMyClock(me);
+  if (r.ok) void writeAudit(me.email, "timesheet.clock_cancelled", "self");
+  return answer(r, "השעון בוטל, לא נרשם דבר");
 }

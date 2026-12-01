@@ -3,10 +3,10 @@ import Link from "next/link";
 import { Card, PageHeader, Table, formatDateTime } from "@/components/ui";
 import { pageAuth } from "@/lib/auth/guard";
 import type { SelfEntrySnapshot } from "@/lib/db/schema";
-import { listMyEntries, listMyLog, selfEmployee, type LogRow, type SelfEntry } from "@/lib/staff/self";
+import { listMyEntries, listMyLog, myClockStart, selfEmployee, type LogRow, type SelfEntry } from "@/lib/staff/self";
 import { MAX_DAYS_BACK, dayMinus, hoursLabel, israelTime, israelToday, periodMinutes, pickMonth, recentMonths } from "@/lib/staff/self-rules";
 import { dayLabel, monthLabel } from "../staff/format";
-import { AddDayForm, EntriesSheet, type SheetRow } from "./TimesheetForms";
+import { AddDayForm, ClockButton, EntriesSheet, type SheetRow } from "./TimesheetForms";
 
 export const metadata: Metadata = { title: "דיווח שעות" };
 export const dynamic = "force-dynamic";
@@ -58,7 +58,7 @@ export default async function TimesheetPage({ searchParams }: { searchParams: Pr
   const minDay = dayMinus(today, MAX_DAYS_BACK);
   const months = recentMonths(today);
   const month = pickMonth(asked, months);
-  const [entries, log] = await Promise.all([listMyEntries(me, month), listMyLog(me, month)]);
+  const [entries, log, clock] = await Promise.all([listMyEntries(me, month), listMyLog(me, month), myClockStart(me)]);
 
   // One line per period, as in the sheet: newest day first, a day's periods in the order of the day.
   const days = new Set(entries.map((e) => e.workDate));
@@ -82,8 +82,14 @@ export default async function TimesheetPage({ searchParams }: { searchParams: Pr
       <div className="flex flex-col gap-8">
         <Card title="דיווח חדש">
           <p className="mb-3 text-sm text-muted">
-            יום, משעה, עד שעה (שעון ישראל, 24 שעות) והערה. ביום עם הפסקה מוסיפים טווח שני. שינוי ומחיקה בעיפרון שליד כל שדה, וכולם נשמרים בהיסטוריית העריכות.
+            בכפתור התחלה / סיום, או ידנית: יום, משעה, עד שעה (שעון ישראל, 24 שעות) והערה. ביום עם הפסקה מוסיפים טווח שני. שינוי ומחיקה בעיפרון שליד כל שדה, וכולם נשמרים בהיסטוריית העריכות.
           </p>
+          <ClockButton startedAt={clock?.toISOString() ?? null} />
+          <div className="my-4 flex items-center gap-3 text-sm text-muted" aria-hidden="true">
+            <span className="h-px flex-1 bg-line" />
+            או טווח שעות
+            <span className="h-px flex-1 bg-line" />
+          </div>
           <AddDayForm today={today} minDay={minDay} />
         </Card>
 

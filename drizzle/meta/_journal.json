@@ -253,6 +253,13 @@
       "when": 1796123191470,
       "tag": "0035_self_timesheet",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1796134532688,
+      "tag": "0036_time_clock",
+      "breakpoints": true
     }
   ]
 }

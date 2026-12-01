@@ -126,6 +126,34 @@ export function israelTime(d: Date, workDate?: string): string {
   return TIME_FMT.format(d);
 }
 
+/** A clock left running longer than this is not turned into hours: cancel it and enter the day by hand. */
+export const MAX_CLOCK_HOURS = 24;
+
+/**
+ * The start/stop button: the time from start to stop, to the minute (start rounded down, stop to the
+ * nearest), cut at Israel midnight into one period per day. Under a minute is no period at all (a press by
+ * mistake closes the clock and records nothing); over MAX_CLOCK_HOURS is refused.
+ */
+export function clockPeriods(startedAt: Date, stoppedAt: Date): { periods: Period[] } | { error: string } {
+  // Under a minute of real time is a press by mistake, whatever the rounding would make of it.
+  if (stoppedAt.getTime() - startedAt.getTime() < MIN) return { periods: [] };
+  const start = new Date(Math.floor(startedAt.getTime() / MIN) * MIN);
+  const stop = new Date(Math.round(stoppedAt.getTime() / MIN) * MIN);
+  if (stop.getTime() <= start.getTime()) return { periods: [] };
+  if (stop.getTime() - start.getTime() > MAX_CLOCK_HOURS * 60 * MIN) {
+    return { error: `השעון רץ יותר מ-${MAX_CLOCK_HOURS} שעות. אפשר לבטל אותו ולהזין את השעות ידנית` };
+  }
+  const periods: Period[] = [];
+  for (let cur = start; cur.getTime() < stop.getTime(); ) {
+    const workDate = israelDayOf(cur);
+    const midnight = israelInstant(dayMinus(workDate, -1), 0, 0);
+    const end = stop.getTime() < midnight.getTime() ? stop : midnight;
+    periods.push({ workDate, start: cur, end, note: null });
+    cur = end;
+  }
+  return { periods };
+}
+
 /** A stored period as the edit log keeps it. */
 export function snapshot(p: Period): SelfEntrySnapshot {
   return { workDate: p.workDate, from: israelTime(p.start, p.workDate), to: israelTime(p.end, p.workDate), note: p.note };

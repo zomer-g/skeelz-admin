@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  MAX_CLOCK_HOURS,
   MAX_DAYS_BACK,
+  clockPeriods,
   MAX_PERIODS_PER_DAY,
   dayCheck,
   dayError,
@@ -152,5 +154,37 @@ describe("self timesheet: precedence over the other sources", () => {
       preferReal(rows).map((r) => `${r.userId} ${r.source} ${r.workDate}`),
       ["a self 2026-11-03", "a sheet 2026-11-04", "a demo 2026-11-05", "b sheet 2026-11-03"],
     );
+  });
+});
+
+describe("the start/stop button", () => {
+  const at = (iso: string) => new Date(iso);
+  it("turns start..stop into one period, to the minute (start down, stop to the nearest)", () => {
+    // 1.12.2026 is winter time, UTC+2.
+    const r = clockPeriods(at("2026-12-01T07:12:40Z"), at("2026-12-01T15:00:20Z"));
+    assert.ok("periods" in r);
+    assert.equal(r.periods.length, 1);
+    assert.equal(r.periods[0]!.workDate, "2026-12-01");
+    assert.equal(israelTime(r.periods[0]!.start, "2026-12-01"), "09:12");
+    assert.equal(israelTime(r.periods[0]!.end, "2026-12-01"), "17:00");
+    assert.equal(r.periods[0]!.note, null);
+  });
+  it("cuts at Israel midnight into one period per day", () => {
+    const r = clockPeriods(at("2026-12-01T20:00:00Z"), at("2026-12-01T23:30:00Z")); // 22:00 → 01:30
+    assert.ok("periods" in r);
+    assert.deepEqual(
+      r.periods.map((p) => [p.workDate, israelTime(p.start, p.workDate), israelTime(p.end, p.workDate)]),
+      [
+        ["2026-12-01", "22:00", "24:00"],
+        ["2026-12-02", "00:00", "01:30"],
+      ],
+    );
+  });
+  it("under a minute records nothing (no error); over the limit is refused", () => {
+    assert.deepEqual(clockPeriods(at("2026-12-01T07:00:10Z"), at("2026-12-01T07:00:20Z")), { periods: [] });
+    // A few seconds across the half minute would round to a minute: still nothing.
+    assert.deepEqual(clockPeriods(at("2026-12-01T07:00:25Z"), at("2026-12-01T07:00:45Z")), { periods: [] });
+    const long = clockPeriods(at("2026-12-01T07:00:00Z"), new Date(Date.parse("2026-12-01T07:00:00Z") + (MAX_CLOCK_HOURS * 60 + 1) * 60_000));
+    assert.ok("error" in long);
   });
 });

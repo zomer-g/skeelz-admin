@@ -1,8 +1,8 @@
 import { and, asc, desc, eq, gte, lt, sql, type SQL } from "drizzle-orm";
 import { AuthError, requireUser, type SessionUser } from "@/lib/auth/session";
 import { getDb } from "@/lib/db/client";
-import { staffTimeEntries, staffTimeEntryLog, users, type SelfEntrySnapshot } from "@/lib/db/schema";
-import { dayCheck, dayError, israelToday, ownRowsOnly, parsePeriod, sameSnapshot, snapshot, type Period, type PeriodInput } from "./self-rules";
+import { staffTimeClock, staffTimeEntries, staffTimeEntryLog, users, type SelfEntrySnapshot } from "@/lib/db/schema";
+import { clockPeriods, dayCheck, dayError, israelToday, ownRowsOnly, parsePeriod, sameSnapshot, snapshot, type Period, type PeriodInput } from "./self-rules";
 
 /**
  * An employee's own timesheet (docs/staff.md, "דיווח שעות עצמי"): rows of `staff_time_entries` with
@@ -46,6 +46,11 @@ export async function requireSelfEmployee(): Promise<SelfEmployee> {
 /** The employee's own rows: owner = the session's user, source = 'self'. Every entries query uses it. */
 function mine(me: SelfEmployee, ...more: (SQL | undefined)[]): SQL | undefined {
   return and(eq(staffTimeEntries.userId, me.id), eq(staffTimeEntries.source, "self"), ...more);
+}
+
+/** The employee's own running clock. Every clock query uses it. */
+function myClock(me: SelfEmployee): SQL {
+  return eq(staffTimeClock.userId, me.id);
 }
 
 /** The employee's own edit log. Every log query uses it. */
@@ -211,4 +216,54 @@ export async function deleteMyPeriod(me: SelfEmployee, id: number, today = israe
     await writeLog(tx, me, "deleted", id, old.workDate, snapshot(old), null);
     return { ok: true, changed: 1 };
   });
+}
+
+/* ------------------------------------------------------------ start / stop */
+
+/** When the employee's own clock was started, or null when it is not running. */
+export async function myClockStart(me: SelfEmployee): Promise<Date | null> {
+  const [row] = await getDb().select({ startedAt: staffTimeClock.startedAt }).from(staffTimeClock).where(myClock(me)).limit(1);
+  return row?.startedAt ?? null;
+}
+
+/** Starts the employee's own clock now; a clock already running is left as it is (changed: 0). */
+export async function startMyClock(me: SelfEmployee, now = new Date()): Promise<SaveResult> {
+  const rows = await getDb().insert(staffTimeClock).values({ userId: me.id, startedAt: now }).onConflictDoNothing().returning({ userId: staffTimeClock.userId });
+  return { ok: true, changed: rows.length };
+}
+
+/**
+ * Stops the employee's own clock: the time since it started becomes periods of their timesheet (one per
+ * Israel day, clockPeriods), checked like any report (no overlap, no future day), each logged as created,
+ * and the clock is removed. Under a minute it is just removed (pressed by mistake). On a refusal the clock
+ * keeps running, so nothing is lost.
+ */
+export async function stopMyClock(me: SelfEmployee, now = new Date(), today = israelToday()): Promise<SaveResult> {
+  return inMyDay(me, async (tx) => {
+    const [clock] = await tx.select({ startedAt: staffTimeClock.startedAt }).from(staffTimeClock).where(myClock(me)).limit(1);
+    if (!clock) return { ok: false, error: "השעון לא פועל" };
+    const r = clockPeriods(clock.startedAt, now);
+    if ("error" in r) return { ok: false, error: r.error };
+    for (const p of r.periods) {
+      const dayErr = dayError(p.workDate, today);
+      if (dayErr) return { ok: false, error: dayErr };
+      const err = dayCheck(await dayRows(tx, me, p.workDate), [p]);
+      if (err) return { ok: false, error: `${err}. אפשר לתקן את הדיווח הקיים ולסיים שוב, או לבטל את השעון` };
+    }
+    for (const p of r.periods) {
+      const [row] = await tx
+        .insert(staffTimeEntries)
+        .values({ userId: me.id, source: "self", workDate: p.workDate, startAt: p.start, endAt: p.end, note: null })
+        .returning({ id: staffTimeEntries.id });
+      await writeLog(tx, me, "created", row!.id, p.workDate, null, snapshot(p));
+    }
+    await tx.delete(staffTimeClock).where(myClock(me));
+    return { ok: true, changed: r.periods.length };
+  });
+}
+
+/** Cancels the employee's own running clock without recording anything. */
+export async function cancelMyClock(me: SelfEmployee): Promise<SaveResult> {
+  const rows = await getDb().delete(staffTimeClock).where(myClock(me)).returning({ userId: staffTimeClock.userId });
+  return rows.length ? { ok: true, changed: 1 } : { ok: false, error: "השעון לא פועל" };
 }
