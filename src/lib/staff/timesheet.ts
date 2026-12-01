@@ -1,6 +1,6 @@
-import { and, asc, desc, eq, gte, inArray, isNotNull, lte, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNotNull, lt, lte, or, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
-import { sfUser, staffTimeEntries, users } from "@/lib/db/schema";
+import { sfUser, staffTimeEntries, staffTimeEntryLog, users, type SelfEntrySnapshot } from "@/lib/db/schema";
 import { run } from "@/lib/entities/search";
 import {
   actionCategory,
@@ -205,6 +205,40 @@ export async function fitReconstructedTimesheet(userId: string, fromDay: string,
     windowsBefore: mergeWindows(mine).length,
     windowsAfter: r.windows.length,
   };
+}
+
+/* ------------------------------------------------------------ self-reported edit log */
+
+export interface SelfEditRow {
+  id: number;
+  at: Date;
+  actorEmail: string;
+  action: string;
+  workDate: string;
+  before: SelfEntrySnapshot | null;
+  after: SelfEntrySnapshot | null;
+}
+
+/**
+ * For staff managers (/staff/[id], behind pageAuthStaff): one employee's edit history of their own
+ * timesheet (staff_time_entry_log), newest first, for days of an Israel month (or all).
+ */
+export async function loadSelfEditLog(userId: string, month: string | null, limit = 300): Promise<SelfEditRow[]> {
+  const next = month ? (month.endsWith("-12") ? `${Number(month.slice(0, 4)) + 1}-01-01` : `${month.slice(0, 5)}${String(Number(month.slice(5, 7)) + 1).padStart(2, "0")}-01`) : null;
+  return getDb()
+    .select({
+      id: staffTimeEntryLog.id,
+      at: staffTimeEntryLog.at,
+      actorEmail: staffTimeEntryLog.actorEmail,
+      action: staffTimeEntryLog.action,
+      workDate: staffTimeEntryLog.workDate,
+      before: staffTimeEntryLog.before,
+      after: staffTimeEntryLog.after,
+    })
+    .from(staffTimeEntryLog)
+    .where(and(eq(staffTimeEntryLog.userId, userId), month && next ? and(gte(staffTimeEntryLog.workDate, `${month}-01`), lt(staffTimeEntryLog.workDate, next)) : undefined))
+    .orderBy(desc(staffTimeEntryLog.at), desc(staffTimeEntryLog.id))
+    .limit(limit);
 }
 
 /* ------------------------------------------------------------ dashboard */
