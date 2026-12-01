@@ -1,53 +1,93 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useState } from "react";
+import { type ReactNode, useActionState, useEffect, useRef, useState } from "react";
 import { buttonClass, smallFieldClass } from "@/components/ui";
 import { addPeriods, deletePeriod, updatePeriod, type SelfActionState } from "./actions";
 
 const MAX_ROWS = 8;
-const noteClass =
-  "min-h-9 w-full rounded-card border border-field bg-white px-3 py-2 text-sm text-ink placeholder:text-muted focus:outline-hidden focus:ring-2 focus:ring-accent";
+
+/** A new day's first period starts as a usual working day, so most reports need no change at all. */
+const DEFAULT_FROM = "09:00";
+const DEFAULT_TO = "17:00";
+
+const pad = (n: number) => String(n).padStart(2, "0");
+const MINUTES = Array.from({ length: 12 }, (_, i) => pad(i * 5));
+const selectClass = "h-9 w-[3.6rem] rounded-full border border-field bg-white px-2 text-sm text-ink focus:outline-hidden focus:ring-2 focus:ring-accent";
+const dateClass = `${smallFieldClass} w-[9.5rem]`;
+const noteClass = `${smallFieldClass} w-full min-w-0`;
 
 /** Always mounted, so the result is announced when it arrives. */
-function Status({ state }: { state: SelfActionState }) {
+function Status({ state, className = "" }: { state: SelfActionState; className?: string }) {
   return (
-    <p role="status" className={`text-sm ${state && !state.ok ? "text-danger" : "text-success"}`}>
+    <p role="status" className={`text-sm ${state && !state.ok ? "text-danger" : "text-success"} ${className}`}>
       {state?.message ?? ""}
     </p>
   );
 }
 
-function PeriodFields({ index, label, from = "", to = "", note = "", suffix = "" }: { index?: number; label: string; from?: string; to?: string; note?: string; suffix?: string }) {
-  const k = index == null ? "" : `_${index}`;
-  const id = `${suffix}${k}`;
+/**
+ * An hour as two short lists, hours 00–23 (24 for an end: midnight) and minutes in fives, always on a
+ * 24-hour clock: the browser's own time field follows the device's locale and may show AM/PM. The
+ * value travels as HH:MM in a hidden field; empty until an hour is picked. A stored minute that is not
+ * a multiple of five (imported reports) stays on the list.
+ */
+function TimeSelect({ id, name, label, initial, end = false, autoFocus = false, form }: { id: string; name: string; label: string; initial: string; end?: boolean; autoFocus?: boolean; form?: string }) {
+  const [h0 = "", m0 = ""] = initial ? initial.split(":") : [];
+  const [hour, setHour] = useState(h0);
+  const [minute, setMinute] = useState(m0 || "00");
+  const hours = Array.from({ length: end ? 25 : 24 }, (_, i) => pad(i));
+  const minutes = MINUTES.includes(minute) ? MINUTES : [...MINUTES, minute].sort();
+  const value = hour ? `${hour}:${hour === "24" ? "00" : minute}` : "";
   return (
-    <fieldset className="flex flex-col gap-2 rounded-card border border-line bg-white p-3">
-      <legend className="px-1 text-sm font-medium">{label}</legend>
-      <div className="flex flex-wrap gap-3">
-        <label className="flex flex-col gap-1 text-sm" htmlFor={`from${id}`}>
-          <span>משעה</span>
-          <input id={`from${id}`} name={`from${k}`} type="time" step={60} defaultValue={from} className={`${smallFieldClass} w-32`} dir="ltr" />
-        </label>
-        <label className="flex flex-col gap-1 text-sm" htmlFor={`to${id}`}>
-          <span>עד שעה</span>
-          <input id={`to${id}`} name={`to${k}`} type="time" step={60} defaultValue={to} className={`${smallFieldClass} w-32`} dir="ltr" />
-        </label>
-      </div>
-      <label className="flex flex-col gap-1 text-sm" htmlFor={`note${id}`}>
-        <span>הערה</span>
-        <textarea id={`note${id}`} name={`note${k}`} rows={2} maxLength={500} defaultValue={note} placeholder="במה עבדת, עבודה מהבית…" className={noteClass} />
-      </label>
-    </fieldset>
+    <span className="inline-flex items-center gap-0.5" dir="ltr" role="group" aria-label={label}>
+      <select id={id} aria-label={`${label} · שעה`} value={hour} autoFocus={autoFocus} onChange={(e) => setHour(e.target.value)} className={selectClass}>
+        <option value="">--</option>
+        {hours.map((h) => (
+          <option key={h} value={h}>
+            {h}
+          </option>
+        ))}
+      </select>
+      <span aria-hidden="true">:</span>
+      <select aria-label={`${label} · דקות`} value={hour === "24" ? "00" : minute} disabled={hour === "24"} onChange={(e) => setMinute(e.target.value)} className={selectClass}>
+        {minutes.map((m) => (
+          <option key={m} value={m}>
+            {m}
+          </option>
+        ))}
+      </select>
+      <input type="hidden" name={name} value={value} form={form} />
+    </span>
   );
 }
 
-/** A new report: a day and one or more periods on it. */
+/* ------------------------------------------------------------------ new report */
+
+/** One line: from, to and a note. The first line of a new day starts at 09:00–17:00. */
+function NewLine({ index, first }: { index: number; first: boolean }) {
+  const k = `_${index}`;
+  return (
+    <>
+      <span className="flex items-center gap-1.5 text-sm">
+        <span className="text-xs text-muted sm:sr-only">מ-</span>
+        <TimeSelect id={`from-new${k}`} name={`from${k}`} label={`משעה${index ? ` (טווח ${index + 1})` : ""}`} initial={first ? DEFAULT_FROM : ""} />
+      </span>
+      <span className="flex items-center gap-1.5 text-sm">
+        <span className="text-xs text-muted sm:sr-only">עד</span>
+        <TimeSelect id={`to-new${k}`} name={`to${k}`} label={`עד שעה${index ? ` (טווח ${index + 1})` : ""}`} initial={first ? DEFAULT_TO : ""} end />
+      </span>
+      <input name={`note${k}`} maxLength={500} placeholder="הערה" aria-label={`הערה${index ? ` (טווח ${index + 1})` : ""}`} className={`${noteClass} basis-full sm:basis-auto`} />
+    </>
+  );
+}
+
+/** A new report on one line, like a row of the sheet: day, from, to, note, save. More periods on the same day add lines. */
 export function AddDayForm({ today, minDay }: { today: string; minDay: string }) {
   const [state, action, pending] = useActionState<SelfActionState, FormData>(addPeriods, null);
   const [rows, setRows] = useState(1);
   const [generation, setGeneration] = useState(0);
   const lastState = useRef<SelfActionState>(null);
-  // After a successful save the form starts over (one empty period), keeping the message.
+  // After a successful save the form starts over (one line at 09:00–17:00), keeping the message.
   useEffect(() => {
     if (state && state !== lastState.current && state.ok) {
       setRows(1);
@@ -57,21 +97,22 @@ export function AddDayForm({ today, minDay }: { today: string; minDay: string })
   }, [state]);
 
   return (
-    <form action={action} key={generation} className="flex flex-col gap-4">
-      <label className="flex flex-col gap-1 text-sm" htmlFor="self-date">
-        <span className="font-medium">תאריך</span>
-        <input id="self-date" name="date" type="date" required defaultValue={today} max={today} min={minDay} className={`${smallFieldClass} w-44`} dir="ltr" />
-      </label>
-      {Array.from({ length: rows }, (_, i) => (
-        <PeriodFields key={i} index={i} suffix="new" label={rows > 1 ? `טווח ${i + 1}` : "טווח שעות"} />
-      ))}
-      <div className="flex flex-wrap items-center gap-3">
+    <form action={action} key={generation} className="flex flex-col gap-2">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 sm:grid sm:grid-cols-[auto_auto_auto_minmax(8rem,1fr)_auto]">
+        <div className="basis-full sm:basis-auto">
+          <input name="date" type="date" required defaultValue={today} max={today} min={minDay} aria-label="תאריך" className={dateClass} dir="ltr" />
+        </div>
+        {Array.from({ length: rows }, (_, i) => (
+          <NewLineRow key={i} index={i} />
+        ))}
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
         <button type="submit" disabled={pending} className={buttonClass("primary", "sm")}>
           {pending ? "שומר…" : "שמירה"}
         </button>
         {rows < MAX_ROWS ? (
-          <button type="button" onClick={() => setRows((n) => n + 1)} className={buttonClass("secondary", "sm")}>
-            הוספת טווח שעות באותו יום
+          <button type="button" onClick={() => setRows((n) => n + 1)} className={buttonClass("quiet", "sm")}>
+            + טווח נוסף באותו יום
           </button>
         ) : null}
         {rows > 1 ? (
@@ -79,50 +120,166 @@ export function AddDayForm({ today, minDay }: { today: string; minDay: string })
             הסרת הטווח האחרון
           </button>
         ) : null}
+        <Status state={state} />
       </div>
-      <Status state={state} />
     </form>
   );
 }
 
-/** One stored period: edit (its day, hours and note) or delete. Both are kept in the edit history. */
-export function PeriodActions({ id, workDate, from, to, note, label, minDay, today }: { id: number; workDate: string; from: string; to: string; note: string; label: string; minDay: string; today: string }) {
+/** Lines after the first sit under the day, its cell left empty on wide screens. */
+function NewLineRow({ index }: { index: number }) {
+  return (
+    <>
+      {index > 0 ? <span className="hidden sm:block" aria-hidden="true" /> : null}
+      <NewLine index={index} first={index === 0} />
+      <span className="hidden sm:block" aria-hidden="true" />
+    </>
+  );
+}
+
+/* ------------------------------------------------------------- stored reports */
+
+export interface SheetRow {
+  id: number;
+  workDate: string;
+  /** "ג׳ 1.12" */
+  dayText: string;
+  from: string;
+  to: string;
+  hours: string;
+  note: string;
+}
+
+type Field = "date" | "from" | "to" | "note";
+const FIELD_LABEL: Record<Field, string> = { date: "תאריך", from: "משעה", to: "עד שעה", note: "הערה" };
+/** The short label a phone shows before a value (wide screens have the heading row instead). */
+const PHONE_LABEL: Record<Field, string> = { date: "", from: "מ-", to: "עד", note: "" };
+
+function Pencil() {
+  return (
+    <svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true" fill="currentColor">
+      <path d="M13.6 2.6a2 2 0 0 1 2.8 0l1 1a2 2 0 0 1 0 2.8l-9.7 9.7-4.2 1.1 1.1-4.2 9-9.4Zm1.4 1.4-9 9.4-.5 1.7 1.7-.5 9-9.3-1.2-1.3Z" />
+    </svg>
+  );
+}
+
+function Trash() {
+  return (
+    <svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true" fill="currentColor">
+      <path d="M8 2h4a1 1 0 0 1 1 1v1h4v2H3V4h4V3a1 1 0 0 1 1-1Zm-3 5h10l-.8 10.1a1 1 0 0 1-1 .9H6.8a1 1 0 0 1-1-.9L5 7Zm3 2v7h1.5V9H8Zm2.5 0v7H12V9h-1.5Z" />
+    </svg>
+  );
+}
+
+const iconButton = "inline-flex size-8 shrink-0 items-center justify-center rounded-full text-muted hover:bg-accent/10 hover:text-accent focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-accent";
+
+/**
+ * One stored period as one line of the sheet. Each of its four fields has a pencil: it turns that field
+ * alone into a field to change, in place, with save and cancel; the other values go along unchanged.
+ * Every change and deletion lands in the edit history.
+ */
+function EntryRow({ row, minDay, today }: { row: SheetRow; minDay: string; today: string }) {
+  const [editing, setEditing] = useState<Field | null>(null);
   const [editState, editAction, saving] = useActionState<SelfActionState, FormData>(updatePeriod, null);
   const [deleteState, deleteAction, deleting] = useActionState<SelfActionState, FormData>(deletePeriod, null);
+  const lastEdit = useRef<SelfActionState>(null);
+  useEffect(() => {
+    if (editState && editState !== lastEdit.current && editState.ok) setEditing(null);
+    lastEdit.current = editState;
+  }, [editState]);
+
+  const label = `${row.dayText} ${row.from}–${row.to}`;
+  const formId = `edit-${row.id}`;
+
+  const cell = (field: Field, shown: ReactNode, editor: ReactNode, className = "") => (
+    <div className={`flex min-w-0 items-center gap-1 ${className}`}>
+      {PHONE_LABEL[field] ? <span className="text-xs text-muted sm:hidden">{PHONE_LABEL[field]}</span> : <span className="sr-only sm:hidden">{FIELD_LABEL[field]}:</span>}
+      {editing === field ? (
+        <>
+          {editor}
+          <button key="save" type="submit" form={formId} disabled={saving} className={`${iconButton} text-success`} aria-label={`שמירת ${FIELD_LABEL[field]} · ${label}`}>
+            ✓
+          </button>
+          <button key="cancel" type="button" onClick={() => setEditing(null)} className={iconButton} aria-label={`ביטול העריכה · ${label}`}>
+            ✕
+          </button>
+        </>
+      ) : (
+        <>
+          <span className="min-w-0 break-words">{shown}</span>
+          {/* Its own key: reusing this element as the save button inside the same click would submit the form. */}
+          <button key="pencil" type="button" onClick={() => setEditing(field)} className={iconButton} aria-label={`עריכת ${FIELD_LABEL[field]} · ${label}`}>
+            <Pencil />
+          </button>
+        </>
+      )}
+    </div>
+  );
+
   return (
-    <div className="flex flex-col gap-2">
-      <details className="group">
-        <summary className={`${buttonClass("quiet", "sm")} cursor-pointer list-none`}>
-          עריכה<span className="sr-only"> · {label}</span>
-        </summary>
-        <form action={editAction} className="mt-2 flex flex-col gap-3">
-          <input type="hidden" name="id" value={id} />
-          <label className="flex flex-col gap-1 text-sm" htmlFor={`date-${id}`}>
-            <span>תאריך</span>
-            <input id={`date-${id}`} name="date" type="date" required defaultValue={workDate} max={today} min={minDay} className={`${smallFieldClass} w-44`} dir="ltr" />
-          </label>
-          <PeriodFields label="טווח שעות" from={from} to={to} note={note} suffix={`e${id}`} />
-          <div>
-            <button type="submit" disabled={saving} className={buttonClass("primary", "sm")}>
-              {saving ? "שומר…" : "שמירת השינוי"}
-            </button>
-          </div>
-        </form>
-      </details>
+    <li className="grid grid-cols-[1fr_1fr_auto] items-center gap-x-2 border-b border-line py-1.5 text-sm sm:grid-cols-[9.5rem_9rem_9rem_3.5rem_minmax(8rem,1fr)_2rem]">
+      <form id={formId} action={editAction} className="hidden">
+        <input type="hidden" name="id" value={row.id} />
+        {editing !== "date" ? <input type="hidden" name="date" value={row.workDate} /> : null}
+        {editing !== "from" ? <input type="hidden" name="from" value={row.from} /> : null}
+        {editing !== "to" ? <input type="hidden" name="to" value={row.to} /> : null}
+        {editing !== "note" ? <input type="hidden" name="note" value={row.note} /> : null}
+      </form>
+      {cell(
+        "date",
+        <span className="font-medium">{row.dayText}</span>,
+        <input form={formId} name="date" type="date" required defaultValue={row.workDate} max={today} min={minDay} aria-label={`תאריך · ${label}`} autoFocus className={`${smallFieldClass} w-[9.5rem]`} dir="ltr" />,
+        "col-span-2 sm:col-span-1",
+      )}
+      {cell("from", <span dir="ltr">{row.from}</span>, <TimeSelect form={formId} id={`${formId}-from`} name="from" label={`משעה · ${label}`} initial={row.from} autoFocus />)}
+      {cell("to", <span dir="ltr">{row.to}</span>, <TimeSelect form={formId} id={`${formId}-to`} name="to" label={`עד שעה · ${label}`} initial={row.to} end autoFocus />)}
+      <div className="flex items-center gap-1">
+        <span className="tabular-nums" dir="ltr">
+          {row.hours}
+        </span>
+        <span className="text-xs text-muted sm:hidden">שעות</span>
+      </div>
+      {cell(
+        "note",
+        row.note ? row.note : <span className="text-muted">—</span>,
+        <input form={formId} name="note" maxLength={500} defaultValue={row.note} aria-label={`הערה · ${label}`} autoFocus className={noteClass} />,
+        "col-span-3 sm:col-span-1",
+      )}
       <form
         action={deleteAction}
+        className="col-start-3 row-start-1 justify-self-end sm:col-start-auto sm:row-start-auto"
         onSubmit={(e) => {
           if (!window.confirm(`למחוק את הטווח ${label}? המחיקה תירשם בהיסטוריית העריכות`)) e.preventDefault();
         }}
       >
-        <input type="hidden" name="id" value={id} />
-        <button type="submit" disabled={deleting} className={buttonClass("danger", "sm")}>
-          {deleting ? "מוחק…" : "מחיקה"}
-          <span className="sr-only"> · {label}</span>
+        <input type="hidden" name="id" value={row.id} />
+        <button type="submit" disabled={deleting} className={`${iconButton} hover:text-danger`} aria-label={`מחיקה · ${label}`}>
+          <Trash />
         </button>
       </form>
-      <Status state={editState} />
-      <Status state={deleteState} />
+      <Status state={editState} className="col-span-3 empty:hidden sm:col-span-6" />
+      <Status state={deleteState} className="col-span-3 empty:hidden sm:col-span-6" />
+    </li>
+  );
+}
+
+/** The month's reports as one compact sheet: a line per period, newest day first. */
+export function EntriesSheet({ rows, minDay, today }: { rows: SheetRow[]; minDay: string; today: string }) {
+  return (
+    <div className="rounded-card border border-line bg-white px-3 sm:px-4">
+      <div aria-hidden="true" className="hidden grid-cols-[9.5rem_9rem_9rem_3.5rem_minmax(8rem,1fr)_2rem] gap-x-2 border-b border-line py-2 text-xs font-medium text-muted sm:grid">
+        <span>תאריך</span>
+        <span>משעה</span>
+        <span>עד שעה</span>
+        <span>שעות</span>
+        <span>הערה</span>
+        <span />
+      </div>
+      <ul aria-label="הדיווחים בחודש" className="[&>li:last-child]:border-b-0">
+        {rows.map((r) => (
+          <EntryRow key={r.id} row={r} minDay={minDay} today={today} />
+        ))}
+      </ul>
     </div>
   );
 }

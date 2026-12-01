@@ -6,12 +6,12 @@ import type { SelfEntrySnapshot } from "@/lib/db/schema";
 import { listMyEntries, listMyLog, selfEmployee, type LogRow, type SelfEntry } from "@/lib/staff/self";
 import { MAX_DAYS_BACK, dayMinus, hoursLabel, israelTime, israelToday, periodMinutes, pickMonth, recentMonths } from "@/lib/staff/self-rules";
 import { dayLabel, monthLabel } from "../staff/format";
-import { AddDayForm, PeriodActions } from "./TimesheetForms";
+import { AddDayForm, EntriesSheet, type SheetRow } from "./TimesheetForms";
 
 export const metadata: Metadata = { title: "דיווח שעות" };
 export const dynamic = "force-dynamic";
 
-const WEEKDAY = new Intl.DateTimeFormat("he-IL", { weekday: "long", timeZone: "UTC" });
+const WEEKDAY = new Intl.DateTimeFormat("he-IL", { weekday: "short", timeZone: "UTC" });
 const weekday = (day: string) => WEEKDAY.format(new Date(`${day}T12:00:00Z`));
 const ACTION_LABEL: Record<LogRow["action"], string> = { created: "נוסף", updated: "שונה", deleted: "נמחק" };
 
@@ -60,9 +60,19 @@ export default async function TimesheetPage({ searchParams }: { searchParams: Pr
   const month = pickMonth(asked, months);
   const [entries, log] = await Promise.all([listMyEntries(me, month), listMyLog(me, month)]);
 
-  const byDay = new Map<string, SelfEntry[]>();
-  for (const e of entries) byDay.set(e.workDate, [...(byDay.get(e.workDate) ?? []), e]);
-  const days = [...byDay.keys()].sort().reverse();
+  // One line per period, as in the sheet: newest day first, a day's periods in the order of the day.
+  const days = new Set(entries.map((e) => e.workDate));
+  const rows: SheetRow[] = [...entries]
+    .sort((a, b) => b.workDate.localeCompare(a.workDate) || a.start.getTime() - b.start.getTime())
+    .map((e: SelfEntry) => ({
+      id: e.id,
+      workDate: e.workDate,
+      dayText: `${weekday(e.workDate)} ${dayLabel(e.workDate)}`,
+      from: israelTime(e.start, e.workDate),
+      to: israelTime(e.end, e.workDate),
+      hours: hoursLabel(periodMinutes(e)),
+      note: e.note ?? "",
+    }));
   const monthMinutes = entries.reduce((t, e) => t + periodMinutes(e), 0);
 
   return (
@@ -71,8 +81,8 @@ export default async function TimesheetPage({ searchParams }: { searchParams: Pr
 
       <div className="flex flex-col gap-8">
         <Card title="דיווח חדש">
-          <p className="mb-4 text-sm text-muted">
-            בוחרים יום, משעה עד שעה (שעון ישראל) והערה. ביום עם הפסקה מוסיפים טווח שני. אפשר לדווח על היום ועל ימים שעברו, לא על ימים שעוד לא הגיעו. כל שינוי ומחיקה אחר כך נשמרים בהיסטוריית העריכות למטה.
+          <p className="mb-3 text-sm text-muted">
+            יום, משעה, עד שעה (שעון ישראל, 24 שעות) והערה. ביום עם הפסקה מוסיפים טווח שני. שינוי ומחיקה בעיפרון שליד כל שדה, וכולם נשמרים בהיסטוריית העריכות.
           </p>
           <AddDayForm today={today} minDay={minDay} />
         </Card>
@@ -96,42 +106,14 @@ export default async function TimesheetPage({ searchParams }: { searchParams: Pr
           <p className="text-sm" role="status">
             {entries.length ? (
               <>
-                סה״כ בחודש: <strong>{hoursLabel(monthMinutes)}</strong> שעות ב-{days.length} ימים
+                סה״כ בחודש: <strong>{hoursLabel(monthMinutes)}</strong> שעות ב-{days.size} ימים
               </>
             ) : (
               "אין דיווחים בחודש הזה."
             )}
           </p>
 
-          {days.map((day) => {
-            const list = byDay.get(day) ?? [];
-            const total = list.reduce((t, e) => t + periodMinutes(e), 0);
-            return (
-              <Card key={day} title={`${weekday(day)} ${dayLabel(day)} · ${hoursLabel(total)} שעות`} level={3} tone="accent-light">
-                <ul className="flex flex-col divide-y divide-line">
-                  {list.map((e) => {
-                    const from = israelTime(e.start, e.workDate);
-                    const to = israelTime(e.end, e.workDate);
-                    const label = `${dayLabel(day)} ${from}–${to}`;
-                    return (
-                      <li key={e.id} className="flex flex-wrap items-start justify-between gap-3 py-3 first:pt-0 last:pb-0">
-                        <div className="min-w-0">
-                          <p className="font-medium">
-                            <span dir="ltr">
-                              {from}–{to}
-                            </span>{" "}
-                            <span className="text-sm text-muted">({hoursLabel(periodMinutes(e))} שעות)</span>
-                          </p>
-                          <p className="break-words text-sm text-muted">{e.note ?? "בלי הערה"}</p>
-                        </div>
-                        <PeriodActions id={e.id} workDate={e.workDate} from={from === "24:00" ? "23:59" : from} to={to === "24:00" ? "23:59" : to} note={e.note ?? ""} label={label} minDay={minDay} today={today} />
-                      </li>
-                    );
-                  })}
-                </ul>
-              </Card>
-            );
-          })}
+          {rows.length ? <EntriesSheet rows={rows} minDay={minDay} today={today} /> : null}
         </section>
 
         <Card title="היסטוריית העריכות">
