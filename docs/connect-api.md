@@ -95,8 +95,8 @@ Every app implements the same five parts. Copy this file into each repo as `docs
   (`src/lib/security/exports.ts`, `api.people_listed` in the audit log under the issuer; a page is cut to what is left,
   then 429 `export_limit`). The gate: `src/lib/api/people.ts`, pinned by `src/lib/api/people.test.ts`.
 - `site-feed:read` — existing /api/v1/site/jobs
-- `staff:read` — GET /api/v1/staff/monthly?month=, /api/v1/staff/employee?email=&month= (docs/staff.md): hours and tasks per
-  employee. Internal: not in the public openapi.json, on /api-docs only for staff managers. Only an admin who is also a staff
+- `staff:read` — GET /api/v1/staff/monthly?month=, /api/v1/staff/employee?email=&month=, /api/v1/staff/timesheet?email=&month= (docs/staff.md): hours and tasks per
+  employee, and the timesheet windows with the self-report edit log (no notes). Internal: not in the public openapi.json, on /api-docs only for staff managers. Only an admin who is also a staff
   manager can put it on a key, and every call checks that the key's issuer still is one (`src/lib/api/staff.ts`); env keys
   never get it. Salesforce tasks are counted by case type, never listed, so no candidate name travels.
 

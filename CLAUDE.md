@@ -37,7 +37,7 @@ Next.js 16 (App Router) · React 19 · TypeScript · Tailwind 4 · Drizzle ORM +
   `privacy-logs`, `database-definition`, `security-procedure` — keep them true when logging, limits or retention change.
 - **External API = SKEELZ Connect** (`docs/connect-api.md`, shared with the crm and site apps; contract, scopes and limits in
   `src/lib/api/spec.ts`, which also generates `/api/v1/openapi.json` (public) and the docs page `/api-docs`). Inbound
-  `GET /api/v1/{ping,jobs,jobs/:id,metrics,metrics/applications,applications,applications/:id,candidates,site/jobs,staff/monthly,staff/employee}` through `withApiKey(path, scope, handler)`: Bearer header only,
+  `GET /api/v1/{ping,jobs,jobs/:id,metrics,metrics/applications,applications,applications/:id,candidates,site/jobs,staff/monthly,staff/employee,staff/timesheet}` through `withApiKey(path, scope, handler)`: Bearer header only,
   keys `sk_admin_…` issued at `/admin/api` (table `api_keys`, sha256 only, shown once, revocable), scopes `jobs:read`
   `metrics:read` (aggregates, incl. applications per job per day) `site-feed:read` `records:read` (one application / candidate per
   row, ids only, `src/lib/api/records.ts`) `people:read` (+ `staff:read`, see Staff data), 403 `insufficient_scope`. Every call made with a key is a row

@@ -561,6 +561,8 @@ export const ENDPOINTS: EndpointSpec[] = [
           salesforce_emails: { type: ["integer", "null"] },
           salesforce_calls: { type: ["integer", "null"] },
           total_tasks: int,
+          timesheet_hours: { type: "number", description: "Hours in the employee's timesheet that month (self report, sheet or reconstruction; never the demo)" },
+          timesheet_reconstructed: { type: "boolean" },
           cases_opened: {
             type: ["array", "null"],
             description: "Cases opened in the month whose current owner is the employee, by record type",
@@ -594,6 +596,40 @@ export const ENDPOINTS: EndpointSpec[] = [
       by_month: { type: "array", items: { type: "object" } },
       monday: { type: "object" },
       salesforce: { type: ["object", "null"] },
+    }),
+  },
+  {
+    method: "GET",
+    path: "/api/v1/staff/timesheet",
+    auth: "staff:read",
+    internal: true,
+    summary: "דוח השעות של עובד בחודש, והיסטוריית העריכות שלו",
+    description:
+      "עובד אחד לפי המייל שלו במערכת: חלונות העבודה של החודש כפי שהם נספרים (לכל יום, דיווח עצמי מ-/timesheet גובר על גיליון, קובץ או שחזור, ואלה על הדמו), עם המקור (self, sheet, api, manual, demo); ויומן העריכות של מה שהעובד הזין בעצמו: מתי, מי, ואיך נראה הטווח לפני ואחרי. שעות בלבד, בלי ההערות (טקסט חופשי שעשוי להכיל שמות מועמדים).",
+    params: [
+      { name: "email", in: "query", schema: { type: "string" }, description: "המייל של העובד במערכת (חובה)" },
+      {
+        name: "month",
+        in: "query",
+        schema: { type: "string", pattern: "^\\d{4}-(0[1-9]|1[0-2])$" },
+        description: "YYYY-MM, שעון ישראל",
+        defaultLabel: "החודש הנוכחי",
+      },
+    ],
+    response: obj({
+      employee: obj({ name: strOrNull, email: str }),
+      month: str,
+      hours: { type: "number" },
+      reconstructed: { type: "boolean" },
+      windows: {
+        type: "array",
+        items: obj({ work_date: str, from: str, to: str, start: str, end: str, hours: { type: "number" }, source: str, reconstructed: { type: "boolean" } }),
+      },
+      self_edits: {
+        type: "array",
+        description: "Every add, change and delete the employee made on /timesheet for days of the month, newest first",
+        items: obj({ at: str, action: str, by: str, before: { type: ["object", "null"] }, after: { type: ["object", "null"] } }),
+      },
     }),
   },
 ];

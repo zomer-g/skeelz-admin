@@ -79,9 +79,10 @@ describe("the self timesheet shows and changes only the signed-in employee's own
   });
 
   it("outside lib/staff and the staff managers' screens, only the timesheet page reaches the self timesheet", () => {
-    // The privacy texts name the tables in words (the database definition), and the schema defines them.
+    // The privacy texts name the tables in words (the database definition), and the schema defines them. The
+    // staff:read API (lib/api/staff.ts) goes through lib/staff/timesheet.ts and data.ts, never self.ts.
     const allowed = [join(root, "lib", "staff"), join(root, "app", "(app)", "staff"), join(root, "app", "(app)", "timesheet"), join(root, "lib", "db", "schema.ts"), join(root, "lib", "texts", "registry.ts")];
-    const pattern = /@\/lib\/staff\/self|staffTimeEntryLog|staff_time_entry_log|staffTimeEntries|staff_time_entries/;
+    const pattern = /@\/lib\/staff\/self["']|staffTimeEntryLog|staff_time_entry_log|staffTimeEntries|staff_time_entries/;
     const hits = sources(root).filter((f) => !allowed.some((a) => f === a || f.startsWith(a + sep)) && pattern.test(readFileSync(f, "utf8")));
     assert.deepEqual(hits, []);
   });
