@@ -2,7 +2,7 @@
 
 import { type ComponentProps, type ReactNode, useActionState, useEffect, useRef, useState } from "react";
 import { buttonClass, smallFieldClass } from "@/components/ui";
-import { addPeriods, deletePeriod, updatePeriod, type SelfActionState } from "./actions";
+import { addPeriods, cancelClock, deletePeriod, startClock, stopClock, updatePeriod, type SelfActionState } from "./actions";
 
 const MAX_ROWS = 8;
 
@@ -73,6 +73,89 @@ function TimeSelect({ id, name, label, initial, end = false, autoFocus = false, 
       </Select>
       <input type="hidden" name={name} value={value} form={form} />
     </span>
+  );
+}
+
+/* ------------------------------------------------------------------ start / stop */
+
+const CLOCK_TIME = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Jerusalem", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+
+function elapsedLabel(ms: number): string {
+  const total = Math.max(0, Math.floor(ms / 1000));
+  return `${pad(Math.floor(total / 3600))}:${pad(Math.floor((total % 3600) / 60))}:${pad(total % 60)}`;
+}
+
+/**
+ * The big button: "התחלה" starts a clock, "סיום" turns the time since then into a report (one per day, split at
+ * midnight) that lands in the list below and is edited like any other. The clock lives on the server, so it
+ * keeps running when the page or the phone is closed. "ביטול" drops a clock started by mistake.
+ */
+export function ClockButton({ startedAt }: { startedAt: string | null }) {
+  const [startState, startAction, starting] = useActionState<SelfActionState, FormData>(startClock, null);
+  const [stopState, stopAction, stopping] = useActionState<SelfActionState, FormData>(stopClock, null);
+  const [cancelState, cancelAction, cancelling] = useActionState<SelfActionState, FormData>(cancelClock, null);
+  const [now, setNow] = useState<number | null>(null);
+  useEffect(() => {
+    if (!startedAt) return;
+    setNow(Date.now());
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [startedAt]);
+
+  // The message of the button pressed last (start, stop and cancel each keep their own answer).
+  const [last, setLast] = useState<"start" | "stop" | "cancel" | null>(null);
+  const state = last === "start" ? startState : last === "stop" ? stopState : last === "cancel" ? cancelState : null;
+  const big = "inline-flex min-h-16 min-w-52 items-center justify-center gap-3 rounded-full px-10 text-xl font-bold text-white shadow-md transition-colors focus-visible:outline-hidden focus-visible:ring-4 focus-visible:ring-offset-2 disabled:opacity-60";
+
+  return (
+    <div className="flex flex-col items-center gap-2 py-2 text-center">
+      {startedAt ? (
+        <>
+          <form action={stopAction} onSubmit={() => setLast("stop")}>
+            <button type="submit" disabled={stopping} className={`${big} bg-accent-dark hover:bg-accent focus-visible:ring-accent`}>
+              <span aria-hidden="true" className="size-4 rounded-sm bg-white" />
+              {stopping ? "רושם…" : "סיום"}
+            </button>
+          </form>
+          <p className="text-sm">
+            התחלת ב-<strong dir="ltr">{CLOCK_TIME.format(new Date(startedAt))}</strong>
+            {now != null ? (
+              <>
+                {" · "}
+                <span className="tabular-nums" dir="ltr" aria-hidden="true">
+                  {elapsedLabel(now - Date.parse(startedAt))}
+                </span>
+              </>
+            ) : null}
+          </p>
+          <form
+            action={cancelAction}
+            onSubmit={(e) => {
+              if (!window.confirm("לבטל את השעון בלי לרשום את הזמן?")) e.preventDefault();
+              else setLast("cancel");
+            }}
+          >
+            <button type="submit" disabled={cancelling} className={buttonClass("quiet", "sm")}>
+              ביטול השעון בלי לרשום
+            </button>
+          </form>
+        </>
+      ) : (
+        <>
+          <form action={startAction} onSubmit={() => setLast("start")}>
+            <button type="submit" disabled={starting} className={`${big} bg-brand hover:bg-brand-hover focus-visible:ring-brand`}>
+              {/* The play sign points right in every language, like on any player. */}
+              <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="currentColor">
+                <path d="M6 3.5v13l11-6.5L6 3.5Z" />
+              </svg>
+              {starting ? "מתחיל…" : "התחלה"}
+            </button>
+          </form>
+          <p className="text-sm text-muted">לוחצים בתחילת העבודה, ו״סיום״ בסופה. הזמן נרשם בדיווחים ואפשר לערוך אותו.</p>
+        </>
+      )}
+      <Status state={state} />
+    </div>
   );
 }
 

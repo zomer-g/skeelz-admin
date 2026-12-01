@@ -56,6 +56,13 @@ describe("the self timesheet shows and changes only the signed-in employee's own
     const logReads = [...self.matchAll(/\.from\(staffTimeEntryLog\)\s*\.where\((\w+)\(me/g)].map((m) => m[1]);
     assert.equal([...self.matchAll(/\.from\(staffTimeEntryLog\)/g)].length, logReads.length);
     assert.ok(logReads.every((h) => h === "myLog"));
+    // The running clock: every read, insert and delete is the employee's own.
+    assert.match(self, /function myClock\(me: SelfEmployee\): SQL \{\n\s+return eq\(staffTimeClock\.userId, me\.id\);/);
+    const clockUses = [...self.matchAll(/\.(?:from|delete)\(staffTimeClock\)\s*\.where\((\w+)\(me\)/g)].map((m) => m[1]);
+    assert.equal([...self.matchAll(/\.(?:from|delete)\(staffTimeClock\)/g)].length, clockUses.length);
+    assert.ok(clockUses.length >= 3 && clockUses.every((h) => h === "myClock"));
+    assert.doesNotMatch(self, /\.update\(staffTimeClock\)/);
+    assert.match(self, /insert\(staffTimeClock\)\.values\(\{ userId: me\.id, startedAt: now \}\)/);
     // The log is only appended to, and always as the employee about themself.
     assert.doesNotMatch(self, /\.(update|delete)\(staffTimeEntryLog\)/);
     assert.match(self, /insert\(staffTimeEntryLog\)\.values\(\{ userId: me\.id, actorId: me\.id, actorEmail: me\.email,/);
@@ -73,7 +80,7 @@ describe("the self timesheet shows and changes only the signed-in employee's own
     assert.doesNotMatch(page, /userId|user_id|params\b/);
     const actions = read("app", "(app)", "timesheet", "actions.ts");
     const exported = [...actions.matchAll(/export async function (\w+)\([^)]*\)[^{]*\{\n\s+(.+)/g)];
-    assert.equal(exported.length, 3);
+    assert.equal(exported.length, 6);
     for (const [, name, first] of exported) assert.equal(first, "const me = await requireSelfEmployee();", `${name} must start with requireSelfEmployee`);
     assert.doesNotMatch(actions, /form\.get\("(user|userId|user_id|who|email)"\)|staffTimeEntries|getDb/);
   });
