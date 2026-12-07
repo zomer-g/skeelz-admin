@@ -98,7 +98,7 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
                 ),
               ],
               ["מייל", app.candidateEmail ? <a href={`mailto:${app.candidateEmail}`} dir="ltr">{app.candidateEmail}</a> : null],
-              ["טלפון", app.candidatePhone ? <PhoneLink phone={app.candidatePhone} /> : null],
+              ["טלפון", app.candidatePhone ? <PhoneLink phone={app.candidatePhone} name={app.candidateName} /> : null],
             ]}
           />
         </Card>

@@ -63,7 +63,7 @@ export default async function CompanyPage({ params }: { params: Promise<{ key: s
           items={[
             ["איש קשר", company.contactName],
             ["מייל", company.contactEmail ? <a href={`mailto:${company.contactEmail}`} dir="ltr">{company.contactEmail}</a> : null],
-            ["טלפון", company.contactPhone ? <PhoneLink phone={company.contactPhone} /> : null],
+            ["טלפון", company.contactPhone ? <PhoneLink phone={company.contactPhone} name={company.contactName ?? company.name} /> : null],
             ["מיקומי משרות", company.locations.join(" · ")],
             ["משרות", `${fmtInt(company.activeJobs)} פעילות מתוך ${fmtInt(company.jobs)}`],
             ["משרות בתשלום", company.paidJobs ? `${fmtInt(company.paidActiveJobs)} פעילות מתוך ${fmtInt(company.paidJobs)}` : null],

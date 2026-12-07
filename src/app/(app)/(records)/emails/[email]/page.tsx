@@ -199,7 +199,7 @@ export default async function EmailPage({ params, searchParams }: { params: Prom
                     </Link>
                   </td>
                   <td className="whitespace-nowrap px-3 py-2 tabular-nums" dir="ltr">
-                    {c.phone ? <PhoneLink phone={c.phone} /> : "—"}
+                    {c.phone ? <PhoneLink phone={c.phone} name={c.name} /> : "—"}
                   </td>
                   <td className="px-3 py-2 text-xs">{c.city ?? "—"}</td>
                   <td className="px-3 py-2 text-xs">{c.accountName ?? "—"}</td>

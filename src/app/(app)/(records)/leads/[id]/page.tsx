@@ -50,7 +50,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
             ["סטטוס מעסיק ב-Account", lead.accountStatus],
             ["איש קשר", lead.contactName],
             ["מייל", lead.contactEmail ? <a href={`mailto:${lead.contactEmail}`} dir="ltr">{lead.contactEmail}</a> : null],
-            ["טלפון", lead.contactPhone ? <PhoneLink phone={lead.contactPhone} /> : null],
+            ["טלפון", lead.contactPhone ? <PhoneLink phone={lead.contactPhone} name={lead.accountName} /> : null],
             ["מטפל", lead.ownerName],
             ["נפתח", lead.createdAt ? fmtDate(lead.createdAt) : null],
             ["שינוי סטטוס אחרון", lead.statusChangedAt ? fmtDate(lead.statusChangedAt) : null],

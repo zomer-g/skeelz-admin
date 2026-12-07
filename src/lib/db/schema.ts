@@ -131,6 +131,20 @@ export const staffTimeClock = pgTable("staff_time_clock", {
   startedAt: ts("started_at").notNull(),
 });
 
+/**
+ * "שליחה לנייד" (docs/entities.md, "כפתור התקשרות"): a number a user sent from the desktop to their own
+ * phone, waiting for the app on that phone to pick it up. One per user, taken (deleted) on pickup and
+ * gone after CALL_REQUEST_SECONDS (src/lib/call-requests.ts); never shown to anyone else.
+ */
+export const callRequests = pgTable("call_requests", {
+  userId: uuid("user_id")
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  phone: text("phone").notNull(),
+  label: text("label"),
+  createdAt: ts("created_at").notNull().defaultNow(),
+});
+
 export const staffTimeEntryLog = pgTable(
   "staff_time_entry_log",
   {

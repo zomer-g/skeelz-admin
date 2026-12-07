@@ -5,6 +5,8 @@
 No service worker, on purpose: every page comes live from the server and nothing personal is kept on the device.
 Push notices were added (PR 8) and removed again by decision; migration 0031 created their tables and 0032 drops them.
 A new service worker, push or offline cache needs a new decision and a privacy review first.
+"Send to my phone" (docs/entities.md, "כפתור התקשרות") keeps to this: no push, the open app asks `/api/call-request`
+every 6 seconds while it is visible (`CallRequestWatcher`, touch devices only), and a number nobody picked up is gone after 2 minutes.
 
 ## Install
 
