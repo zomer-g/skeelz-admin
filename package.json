@@ -26,6 +26,7 @@
     "next": "16.4.5",
     "pdfjs-dist": "6.4.299",
     "pg": "8.23.0",
+    "qrcode-generator": "2.0.4",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "tsx": "4.23.13"

@@ -199,6 +199,9 @@ Next.js 16 (App Router) · React 19 · TypeScript · Tailwind 4 · Drizzle ORM +
   **Call button** (`docs/entities.md`, "כפתור התקשרות"): person pages and the job card pass `touchActions={<CallButtons …/>}` to `EntityHeader`, application rows a `CallIcon` — a big
   `tel:` button on touch devices only (`pointer-coarse`), the plain number through `PhoneLink`; every `tel:` goes through `telHref`
   (`src/lib/phone.ts`, +972). Not logged and not in the export budget: the number is already on the page (`page.view`).
+  On the desktop `PhoneLink` adds `PhoneTools` (pointer-fine): a QR of the tel: link (browser only, not logged) and "send to my phone" —
+  `call_requests`, one row per user, only via `src/lib/call-requests.ts` (own row only, taken once, ≤ 2 minutes, `call.sent_to_phone`
+  with the page, not the number; `call-requests.test.ts`), picked up by `CallRequestWatcher` polling `/api/call-request` while the app is open (no push).
 - **Downloads** (`docs/exports.md`, `src/lib/export/`): a table or chart offers CSV / XLSX (and PNG for SVG charts: `LineChart`,
   `RegionMap`) only when marked — `Table` / `BarList` / `Histogram` / `AnchoredFunnel` / `LineChart` / `RegionMap` / `PlaceMapCard`
   `download`, or `Exportable` around any other table; never on candidates' or employees' (`/staff`) data or admin screens. Employer

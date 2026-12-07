@@ -61,7 +61,7 @@ export default async function CvPage({ params }: { params: Promise<{ documentId:
             items={[
               ["מועמד", cv.name],
               ["מייל", cv.email ? <span dir="ltr">{cv.email}</span> : null],
-              ["טלפון", cv.phone ? <PhoneLink phone={cv.phone} /> : null],
+              ["טלפון", cv.phone ? <PhoneLink phone={cv.phone} name={cv.name} /> : null],
               ["הגיע", cv.receivedAt ? fmtDate(cv.receivedAt) : null],
               ["Case", cv.caseNumber ? `${cv.caseNumber}${cv.caseType ? ` · ${cv.caseType}` : ""}${cv.caseStatus ? ` · ${cv.caseStatus}` : ""}` : null],
               [

@@ -69,7 +69,7 @@ export default async function CandidatePage({ params }: { params: Promise<{ id: 
           <FieldList
             items={[
               ["מייל", candidate.email ? <a href={`mailto:${candidate.email}`} dir="ltr">{candidate.email}</a> : null],
-              ["טלפון", candidate.phones.length ? <span className="flex flex-col">{candidate.phones.map((p) => <PhoneLink key={p} phone={p} />)}</span> : null],
+              ["טלפון", candidate.phones.length ? <span className="flex flex-col">{candidate.phones.map((p) => <PhoneLink key={p} phone={p} name={candidate.name} />)}</span> : null],
               ["עיר", candidate.city],
               ["יישוב (למ״ס)", candidate.place.locality !== candidate.city ? candidate.place.locality : null],
               ["נפה", candidate.place.subdistrict],

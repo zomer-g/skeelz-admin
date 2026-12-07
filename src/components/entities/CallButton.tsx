@@ -1,3 +1,4 @@
+import { PhoneTools } from "@/components/entities/PhoneTools";
 import { buttonClass } from "@/components/ui";
 import { telHref, uniquePhones } from "@/lib/phone";
 
@@ -54,15 +55,20 @@ export function CallIcon({ phone, name }: { phone: string | null | undefined; na
   );
 }
 
-/** The plain phone link in a details list, dialled the same way as the button. */
-export function PhoneLink({ phone }: { phone: string | null | undefined }) {
+/**
+ * The plain phone link in a details list, dialled the same way as the button. On the desktop it is
+ * followed by "send to my phone" and a QR to scan with the phone (PhoneTools, pointer-fine only).
+ */
+export function PhoneLink({ phone, name }: { phone: string | null | undefined; name?: string | null }) {
   if (!phone) return null;
   const href = telHref(phone);
-  return href ? (
-    <a href={href} dir="ltr">
-      {phone}
-    </a>
-  ) : (
-    <span dir="ltr">{phone}</span>
+  if (!href) return <span dir="ltr">{phone}</span>;
+  return (
+    <span className="inline-flex flex-wrap items-center">
+      <a href={href} dir="ltr">
+        {phone}
+      </a>
+      <PhoneTools phone={phone} name={name} />
+    </span>
   );
 }
