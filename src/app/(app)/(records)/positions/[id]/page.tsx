@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ApplicationsTable, EntityHeader, FieldList, Timeline } from "@/components/entities/EntityParts";
 import { JobTexts, jobFieldItems, MarkedBadge } from "@/components/entities/JobFields";
+import { CallButtons } from "@/components/entities/CallButton";
 import { Badge, Card } from "@/components/ui";
 import { pageAuth } from "@/lib/auth/guard";
 import { peopleScreen } from "@/lib/security/people-screen";
@@ -73,6 +74,7 @@ export default async function PositionPage({ params }: { params: Promise<{ id: s
           { href: `/jobs/${position.id}`, label: "ניתוח המשרה בדשבורד" },
           { href: `/outreach/${position.id}`, label: "פעילות יזומה: מועמדים מתאימים" },
         ]}
+        touchActions={<CallButtons phones={[details?.contactPhone, details?.caseContactPhone]} name={details?.contactName ?? details?.caseContactName ?? companyName} />}
       />
 
       <Card title="פרטי המשרה">
