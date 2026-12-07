@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { CallButtons, PhoneLink } from "@/components/entities/CallButton";
 import { EntityHeader, FieldList } from "@/components/entities/EntityParts";
 import { Badge, Card, formatDateTime, Table } from "@/components/ui";
 import { pageAuth } from "@/lib/auth/guard";
@@ -51,6 +52,7 @@ export default async function CvPage({ params }: { params: Promise<{ documentId:
           { href: cv.email ? emailPath(cv.email) : cv.contactId ? `/candidates/${cv.contactId}` : null, label: "דף המועמד" },
           { href: cv.caseId ? sfRecordUrl(cv.caseId) : null, label: "ה-Case ב-Salesforce", external: true },
         ]}
+        touchActions={<CallButtons phones={[cv.phone]} name={cv.name} />}
       />
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
@@ -59,6 +61,7 @@ export default async function CvPage({ params }: { params: Promise<{ documentId:
             items={[
               ["מועמד", cv.name],
               ["מייל", cv.email ? <span dir="ltr">{cv.email}</span> : null],
+              ["טלפון", cv.phone ? <PhoneLink phone={cv.phone} /> : null],
               ["הגיע", cv.receivedAt ? fmtDate(cv.receivedAt) : null],
               ["Case", cv.caseNumber ? `${cv.caseNumber}${cv.caseType ? ` · ${cv.caseType}` : ""}${cv.caseStatus ? ` · ${cv.caseStatus}` : ""}` : null],
               [

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { CallButtons, PhoneLink } from "@/components/entities/CallButton";
 import { EntityHeader, EntityTabs } from "@/components/entities/EntityParts";
 import { Badge, Card, formatDateTime, NewTabNote, Table } from "@/components/ui";
 import { pageAuth } from "@/lib/auth/guard";
@@ -74,6 +75,7 @@ export default async function EmailPage({ params, searchParams }: { params: Prom
           </>
         }
         links={[{ href: `mailto:${email}`, label: "שליחת מייל" }]}
+        touchActions={<CallButtons phones={phones} name={names[0] ?? email} />}
       />
 
       <EntityTabs
@@ -197,7 +199,7 @@ export default async function EmailPage({ params, searchParams }: { params: Prom
                     </Link>
                   </td>
                   <td className="whitespace-nowrap px-3 py-2 tabular-nums" dir="ltr">
-                    {c.phone ?? "—"}
+                    {c.phone ? <PhoneLink phone={c.phone} /> : "—"}
                   </td>
                   <td className="px-3 py-2 text-xs">{c.city ?? "—"}</td>
                   <td className="px-3 py-2 text-xs">{c.accountName ?? "—"}</td>

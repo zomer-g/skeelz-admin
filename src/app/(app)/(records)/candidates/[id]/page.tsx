@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { CallButtons, PhoneLink } from "@/components/entities/CallButton";
 import { ApplicationsTable, EntityHeader, FieldList } from "@/components/entities/EntityParts";
 import { Badge, buttonClass, Card } from "@/components/ui";
 import { pageAuth } from "@/lib/auth/guard";
@@ -53,6 +54,7 @@ export default async function CandidatePage({ params }: { params: Promise<{ id: 
           { href: candidate.applications ? `/applications?candidate=${candidate.id}` : null, label: "ההגשות בחיפוש" },
           { href: candidate.email ? emailPath(candidate.email) : null, label: "כל הפניות לפי המייל" },
         ]}
+        touchActions={<CallButtons phones={candidate.phones} name={candidate.name} />}
       />
 
       <p className="mb-4">
@@ -67,7 +69,7 @@ export default async function CandidatePage({ params }: { params: Promise<{ id: 
           <FieldList
             items={[
               ["מייל", candidate.email ? <a href={`mailto:${candidate.email}`} dir="ltr">{candidate.email}</a> : null],
-              ["טלפון", candidate.phone ? <a href={`tel:${candidate.phone}`} dir="ltr">{candidate.phone}</a> : null],
+              ["טלפון", candidate.phones.length ? <span className="flex flex-col">{candidate.phones.map((p) => <PhoneLink key={p} phone={p} />)}</span> : null],
               ["עיר", candidate.city],
               ["יישוב (למ״ס)", candidate.place.locality !== candidate.city ? candidate.place.locality : null],
               ["נפה", candidate.place.subdistrict],

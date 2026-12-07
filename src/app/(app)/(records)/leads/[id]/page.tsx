@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { CallButtons, PhoneLink } from "@/components/entities/CallButton";
 import { EntityHeader, FieldList, Timeline } from "@/components/entities/EntityParts";
 import { Badge, Card } from "@/components/ui";
 import { pageAuth } from "@/lib/auth/guard";
@@ -40,6 +41,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
           { href: lead.accountId ? sfRecordUrl(lead.accountId) : null, label: "המעסיק (Account) ב-Salesforce", external: true },
           { href: lead.contactEmail ? emailPath(lead.contactEmail) : null, label: "כל הפניות לפי המייל" },
         ]}
+        touchActions={<CallButtons phones={[lead.contactPhone]} name={lead.accountName} />}
       />
       <Card title="פרטי הליד">
         <FieldList
@@ -48,7 +50,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
             ["סטטוס מעסיק ב-Account", lead.accountStatus],
             ["איש קשר", lead.contactName],
             ["מייל", lead.contactEmail ? <a href={`mailto:${lead.contactEmail}`} dir="ltr">{lead.contactEmail}</a> : null],
-            ["טלפון", lead.contactPhone ? <a href={`tel:${lead.contactPhone}`} dir="ltr">{lead.contactPhone}</a> : null],
+            ["טלפון", lead.contactPhone ? <PhoneLink phone={lead.contactPhone} /> : null],
             ["מטפל", lead.ownerName],
             ["נפתח", lead.createdAt ? fmtDate(lead.createdAt) : null],
             ["שינוי סטטוס אחרון", lead.statusChangedAt ? fmtDate(lead.statusChangedAt) : null],

@@ -14,12 +14,15 @@ export function EntityHeader({
   subtitle,
   badges,
   links,
+  touchActions,
 }: {
   back: { href: string; label: string };
   title: string;
   subtitle?: ReactNode;
   badges?: ReactNode;
   links: { href: string | null; label: string; external?: boolean }[];
+  /** Buttons under the header on touch devices only (CallButtons); null shows nothing. */
+  touchActions?: ReactNode;
 }) {
   return (
     <>
@@ -54,6 +57,7 @@ export function EntityHeader({
               )}
           </span>
         </div>
+        {touchActions ? <div className="hidden bg-surface px-6 pb-3 pointer-coarse:block empty:hidden!">{touchActions}</div> : null}
       </section>
     </>
   );
