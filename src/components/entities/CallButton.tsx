@@ -34,6 +34,26 @@ export function CallButtons({ phones, name, max = 3 }: { phones: (string | null 
   );
 }
 
+/**
+ * The same call, as an icon only, for a row of a list (the number is not printed, to keep the table
+ * narrow). Touch devices only, 44px round, with the name for screen readers.
+ */
+export function CallIcon({ phone, name }: { phone: string | null | undefined; name?: string | null }) {
+  const href = telHref(phone);
+  if (!href) return null;
+  return (
+    <a
+      href={href}
+      className="hidden size-11 shrink-0 items-center justify-center rounded-full border border-brand bg-white text-brand hover:bg-brand/5 pointer-coarse:inline-flex"
+    >
+      <PhoneIcon />
+      <span className="sr-only">
+        התקשרות{name ? ` אל ${name}` : ""} (פותח את החייגן)
+      </span>
+    </a>
+  );
+}
+
 /** The plain phone link in a details list, dialled the same way as the button. */
 export function PhoneLink({ phone }: { phone: string | null | undefined }) {
   if (!phone) return null;

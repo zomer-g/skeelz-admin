@@ -196,7 +196,7 @@ Next.js 16 (App Router) · React 19 · TypeScript · Tailwind 4 · Drizzle ORM +
   The record pages' timeline (`loadFullCaseTimeline`) adds, live from Salesforce and never mirrored, the case's Chatter
   posts, case comments and email texts; the mirror keeps email metadata only. Task/Event descriptions come from the mirror.
   Anything interpolated into SOQL must pass `isSfId` first.
-  **Call button** (`docs/entities.md`, "כפתור התקשרות"): person pages pass `touchActions={<CallButtons …/>}` to `EntityHeader` — a big
+  **Call button** (`docs/entities.md`, "כפתור התקשרות"): person pages and the job card pass `touchActions={<CallButtons …/>}` to `EntityHeader`, application rows a `CallIcon` — a big
   `tel:` button on touch devices only (`pointer-coarse`), the plain number through `PhoneLink`; every `tel:` goes through `telHref`
   (`src/lib/phone.ts`, +972). Not logged and not in the export budget: the number is already on the page (`page.view`).
 - **Downloads** (`docs/exports.md`, `src/lib/export/`): a table or chart offers CSV / XLSX (and PNG for SVG charts: `LineChart`,

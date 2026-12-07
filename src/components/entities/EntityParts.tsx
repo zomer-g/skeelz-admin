@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Badge, formatDateTime, NewTabNote, Table, type TableSort } from "@/components/ui";
+import { CallIcon } from "@/components/entities/CallButton";
 import type { ActivityItem, ActivityKind } from "@/lib/entities/activity";
 import type { ApplicationRow, ApplicationSiteSource } from "@/lib/entities/applications";
 import { DEVICE_LABELS, stripMarks } from "@/lib/metrics/attribution";
@@ -264,16 +265,21 @@ export function ApplicationsTable({
           </td>
           {showCandidate ? (
             <td className="px-3 py-2">
-              {a.candidateId ? (
-                <Link href={`/candidates/${a.candidateId}`} className="font-medium underline-offset-4 hover:underline">
-                  {a.candidateName ?? "(ללא שם)"}
-                </Link>
-              ) : (
-                <span className="font-medium">{a.candidateName ?? "—"}</span>
-              )}
-              <p className="text-xs text-muted" dir="ltr">
-                {a.candidateEmail ?? ""}
-              </p>
+              <div className="flex items-center gap-2">
+                <div className="min-w-0 flex-1">
+                  {a.candidateId ? (
+                    <Link href={`/candidates/${a.candidateId}`} className="font-medium underline-offset-4 hover:underline">
+                      {a.candidateName ?? "(ללא שם)"}
+                    </Link>
+                  ) : (
+                    <span className="font-medium">{a.candidateName ?? "—"}</span>
+                  )}
+                  <p className="text-xs text-muted" dir="ltr">
+                    {a.candidateEmail ?? ""}
+                  </p>
+                </div>
+                <CallIcon phone={a.candidatePhone} name={a.candidateName} />
+              </div>
             </td>
           ) : null}
           {showCandidate ? (
