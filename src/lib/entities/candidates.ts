@@ -8,6 +8,7 @@ import { AREA_VALUES, NAPA_VALUES, placeFilterSql, placeLabel, type PlaceLabel }
 import { GEO_CTES } from "@/lib/geo/localities";
 import { logError } from "@/lib/log";
 import { candidatePlaceSql } from "@/lib/metrics/geo";
+import { uniquePhones } from "@/lib/phone";
 import { SKILLS, skillNames, skillRowsSql } from "@/lib/skills";
 
 /**
@@ -229,6 +230,8 @@ export interface CandidateDetail extends CandidateRow {
   contactType: string | null;
   talent: boolean;
   lastActivityDate: string | null;
+  /** Every number on the Contact that can be dialled, mobile first, each once. */
+  phones: string[];
 }
 
 export async function loadCandidate(id: string): Promise<CandidateDetail | null> {
@@ -244,6 +247,7 @@ export async function loadCandidate(id: string): Promise<CandidateDetail | null>
     contactType: str(data.contact_type_C__c),
     talent: isTrue(data.Field3__c),
     lastActivityDate: str(data.LastActivityDate),
+    phones: uniquePhones([str(data.MobilePhone), str(data.Phone), str(data.phoneNumber_cambium__c)]),
   };
 }
 

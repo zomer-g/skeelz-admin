@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ApplicationsTable, EntityHeader, FieldList } from "@/components/entities/EntityParts";
 import { MarkedBadge } from "@/components/entities/JobFields";
+import { PhoneLink } from "@/components/entities/CallButton";
 import { Badge, Card, Table } from "@/components/ui";
 import { pageAuth } from "@/lib/auth/guard";
 import { peopleScreen } from "@/lib/security/people-screen";
@@ -62,7 +63,7 @@ export default async function CompanyPage({ params }: { params: Promise<{ key: s
           items={[
             ["איש קשר", company.contactName],
             ["מייל", company.contactEmail ? <a href={`mailto:${company.contactEmail}`} dir="ltr">{company.contactEmail}</a> : null],
-            ["טלפון", company.contactPhone ? <a href={`tel:${company.contactPhone}`} dir="ltr">{company.contactPhone}</a> : null],
+            ["טלפון", company.contactPhone ? <PhoneLink phone={company.contactPhone} /> : null],
             ["מיקומי משרות", company.locations.join(" · ")],
             ["משרות", `${fmtInt(company.activeJobs)} פעילות מתוך ${fmtInt(company.jobs)}`],
             ["משרות בתשלום", company.paidJobs ? `${fmtInt(company.paidActiveJobs)} פעילות מתוך ${fmtInt(company.paidJobs)}` : null],

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { CallButtons, PhoneLink } from "@/components/entities/CallButton";
 import { EntityHeader, FieldList, Timeline } from "@/components/entities/EntityParts";
 import { Badge, Card, formatDateTime } from "@/components/ui";
 import { pageAuth } from "@/lib/auth/guard";
@@ -50,6 +51,7 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
           { href: sfRecordUrl(app.id), label: "Salesforce", external: true },
           { href: app.siteJobKey ? siteJobUrl(app.siteJobKey) : null, label: "המשרה באתר", external: true },
         ]}
+        touchActions={<CallButtons phones={[app.candidatePhone]} name={app.candidateName} />}
       />
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
@@ -96,7 +98,7 @@ export default async function ApplicationPage({ params }: { params: Promise<{ id
                 ),
               ],
               ["מייל", app.candidateEmail ? <a href={`mailto:${app.candidateEmail}`} dir="ltr">{app.candidateEmail}</a> : null],
-              ["טלפון", app.candidatePhone ? <a href={`tel:${app.candidatePhone}`} dir="ltr">{app.candidatePhone}</a> : null],
+              ["טלפון", app.candidatePhone ? <PhoneLink phone={app.candidatePhone} /> : null],
             ]}
           />
         </Card>

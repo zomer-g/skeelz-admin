@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Badge, formatDateTime } from "@/components/ui";
+import { PhoneLink } from "@/components/entities/CallButton";
 import { jobStatusLabel, type JobDetails } from "@/lib/entities/companies";
 import { fmtDate, fmtInt } from "@/lib/format";
 import type { Position } from "@/lib/metrics/jobs";
@@ -28,7 +29,7 @@ export function MarkedBadge() {
 }
 
 const mail = (v: string | null) => (v ? <a href={`mailto:${v}`} dir="ltr">{v}</a> : null);
-const tel = (v: string | null) => (v ? <a href={`tel:${v}`} dir="ltr">{v}</a> : null);
+const tel = (v: string | null) => (v ? <PhoneLink phone={v} /> : null);
 
 /**
  * Every field of the job's Salesforce card, in its order, for the job card (/positions/[id]) and the
