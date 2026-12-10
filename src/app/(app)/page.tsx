@@ -128,7 +128,7 @@ export default async function SummaryPage({ searchParams }: { searchParams: Prom
               hint={`${fmtInt(talent.cambium)} מתוכם ב-Account קמביום · ${fmtPercent(talent.withCv, talent.candidates)} עם קו"ח`}
               info={EXPLAIN.candidates}
             />
-            <StatCard label="מועמדים חדשים" value={fmtInt(talent.newInRange)} info={EXPLAIN.newCandidates} />
+            <StatCard label="מועמדים חדשים" value={fmtInt(talent.newInRange)} hint={`${fmtInt(talent.newWithCv)} מהם עם קו"ח`} info={EXPLAIN.newCandidates} />
             <StatCard label="מועמדים פעילים" value={fmtInt(talent.active)} info={EXPLAIN.activeCandidates} />
             <StatCard label="הגישו מועמדות" value={fmtInt(talent.applicants)} hint={`${fmtInt(talent.returning)} מהם מגישים חוזרים`} info={EXPLAIN.applicants} />
           </div>

@@ -9,6 +9,8 @@ import { GEO_CTES } from "@/lib/geo/localities";
 import { logError } from "@/lib/log";
 import { candidatePlaceSql } from "@/lib/metrics/geo";
 import { uniquePhones } from "@/lib/phone";
+import type { ApplicationSiteSource } from "./applications";
+import { stripMarks } from "@/lib/metrics/attribution";
 import { SKILLS, skillNames, skillRowsSql } from "@/lib/skills";
 
 /**
@@ -33,6 +35,8 @@ export interface CandidateFilters {
   /** הגשה מהירה (`Field6__c` on the Contact). */
   fast: "yes" | "no" | "";
   applied: "yes" | "no" | "";
+  /** Where the candidate came from by Google Analytics: a channel group, or "none" = not identified. */
+  channel?: string;
   fromDay: string;
   toDay: string;
 }
@@ -57,6 +61,11 @@ export interface CandidateRow {
   createdAt: Date | null;
   /** Skill names (lib/skills.ts), never ids. */
   skills: string[];
+  /**
+   * Where they came from by GA (lib/metrics/candidate-source.ts): a quick-apply candidate by their first
+   * application's event, a registered one by their sign-up event; null when none matched.
+   */
+  siteSource: (ApplicationSiteSource & { basis: "application" | "signup" }) | null;
 }
 
 const PLACE = candidatePlaceSql("ct");
@@ -64,7 +73,8 @@ const PLACE = candidatePlaceSql("ct");
 export const CANDIDATES = sql`
   WITH ${GEO_CTES},
   apps AS (
-    SELECT a.contact_id, count(*) AS n, min(a.created_date) AS first_at, max(a.created_date) AS last_at
+    SELECT a.contact_id, count(*) AS n, min(a.created_date) AS first_at, max(a.created_date) AS last_at,
+           (array_agg(a.id ORDER BY a.created_date, a.id))[1] AS first_app_id
       FROM sf_case a JOIN sf_record_type rt ON rt.id = a.record_type_id
      WHERE rt.developer_name IN (${RECORD_TYPES.application}, ${RECORD_TYPES.accepted}) AND NOT a.is_deleted AND a.contact_id IS NOT NULL
      GROUP BY a.contact_id
@@ -78,10 +88,18 @@ export const CANDIDATES = sql`
            coalesce(ct.data->>'CV__c', 'false') = 'true' AS has_cv,
            coalesce(ct.data->>'Field6__c', 'false') = 'true' AS fast_applied,
            coalesce(apps.n, 0) AS applications, apps.first_at, apps.last_at,
-           ${PLACE.kind} AS place_kind, ${PLACE.napa} AS napa, ${PLACE.locality} AS locality
+           ${PLACE.kind} AS place_kind, ${PLACE.napa} AS napa, ${PLACE.locality} AS locality,
+           -- Quick apply: the first application's source; registered: the sign-up's (candidate-source.ts).
+           CASE WHEN asrc.case_id IS NOT NULL THEN 'application' WHEN csrc.contact_id IS NOT NULL THEN 'signup' END AS src_basis,
+           coalesce(asrc.channel_group, csrc.channel_group) AS src_channel,
+           coalesce(asrc.source, csrc.source) AS src_source, coalesce(asrc.medium, csrc.medium) AS src_medium,
+           coalesce(asrc.campaign, csrc.campaign) AS src_campaign, coalesce(asrc.device_category, csrc.device_category) AS src_device,
+           coalesce(asrc.ambiguous, csrc.ambiguous) AS src_ambiguous
       FROM sf_contact ct
       LEFT JOIN sf_account acc ON acc.id = ct.account_id
       LEFT JOIN apps ON apps.contact_id = ct.id
+      LEFT JOIN application_source asrc ON asrc.case_id = apps.first_app_id AND coalesce(ct.data->>'Field6__c', 'false') = 'true'
+      LEFT JOIN candidate_source csrc ON csrc.contact_id = ct.id AND coalesce(ct.data->>'Field6__c', 'false') <> 'true'
       ${PLACE.joins}
      WHERE NOT ct.is_deleted AND (acc.name ILIKE ${CANDIDATE_ACCOUNT_PATTERN} OR apps.n IS NOT NULL)
   )`;
@@ -104,6 +122,18 @@ function toCandidate(r: Record<string, unknown>): CandidateRow {
     createdAt: asDate(r.created_date),
     // The site lists skills by id; each id has its name (lib/skills.ts), and the checkboxes repeat them.
     skills: skillNames(str((r.data as Record<string, unknown> | null)?.skills_cambium__c), (r.data ?? undefined) as Record<string, unknown> | undefined),
+    siteSource:
+      r.src_channel == null
+        ? null
+        : {
+            basis: r.src_basis === "application" ? "application" : "signup",
+            channel: String(r.src_channel),
+            source: stripMarks(String(r.src_source)),
+            medium: stripMarks(String(r.src_medium)),
+            campaign: stripMarks(String(r.src_campaign)),
+            device: String(r.src_device),
+            ambiguous: isTrue(r.src_ambiguous),
+          },
   };
 }
 
@@ -118,6 +148,7 @@ export const CANDIDATE_SORTS: readonly SortColumn[] = [
   { key: "applications", kind: "number", by: sql`c.applications` },
   { key: "first", kind: "date", by: sql`c.first_at` },
   { key: "last", kind: "date", by: sql`c.last_at` },
+  { key: "source", kind: "text", by: sql`c.src_channel` },
 ];
 
 /** The list's filters as the URL carries them — read here so the page and the contact export agree. */
@@ -133,6 +164,7 @@ export function candidateFilters(search: SearchParams): CandidateFilters {
     cv: choice(search, "cv", ["yes", "no"] as const),
     fast: choice(search, "fast", ["yes", "no"] as const),
     applied: choice(search, "applied", ["yes", "no"] as const),
+    channel: param(search, "channel", 100),
     fromDay: dayParam(search, "from"),
     toDay: dayParam(search, "to"),
   };
@@ -158,6 +190,8 @@ function whereOf(f: CandidateFilters): SQL {
   if (f.fast === "no") parts.push(sql`NOT c.fast_applied`);
   if (f.applied === "yes") parts.push(sql`c.applications > 0`);
   if (f.applied === "no") parts.push(sql`c.applications = 0`);
+  if (f.channel === "none") parts.push(sql`c.src_channel IS NULL`);
+  else if (f.channel) parts.push(sql`c.src_channel = ${f.channel}`);
   const { from, to } = dayBounds(f.fromDay, f.toDay);
   if (from) parts.push(sql`c.created_date >= ${from}`);
   if (to) parts.push(sql`c.created_date < ${to}`);
@@ -216,11 +250,18 @@ export async function loadCandidateContacts(
   return { values: values.slice(0, MAX_CONTACTS), candidates: values.length, truncated: values.length > MAX_CONTACTS };
 }
 
-export async function loadCandidateFilterOptions(): Promise<{ accounts: string[] }> {
-  const accounts = await run(sql`
-    SELECT acc.name AS v, count(*) AS n FROM sf_contact ct JOIN sf_account acc ON acc.id = ct.account_id
-     WHERE NOT ct.is_deleted AND acc.name ILIKE ${CANDIDATE_ACCOUNT_PATTERN} GROUP BY 1 ORDER BY 2 DESC LIMIT 20`);
-  return { accounts: accounts.map((r) => String(r.v)) };
+export async function loadCandidateFilterOptions(): Promise<{ accounts: string[]; channels: string[] }> {
+  const [accounts, channels] = await Promise.all([
+    run(sql`
+      SELECT acc.name AS v, count(*) AS n FROM sf_contact ct JOIN sf_account acc ON acc.id = ct.account_id
+       WHERE NOT ct.is_deleted AND acc.name ILIKE ${CANDIDATE_ACCOUNT_PATTERN} GROUP BY 1 ORDER BY 2 DESC LIMIT 20`),
+    run(sql`
+      SELECT v, sum(n) AS n FROM (
+        SELECT channel_group AS v, count(*) AS n FROM application_source GROUP BY 1
+        UNION ALL SELECT channel_group, count(*) FROM candidate_source GROUP BY 1) x
+       GROUP BY v ORDER BY 2 DESC`),
+  ]);
+  return { accounts: accounts.map((r) => String(r.v)), channels: channels.map((r) => String(r.v)) };
 }
 
 export interface CandidateDetail extends CandidateRow {
