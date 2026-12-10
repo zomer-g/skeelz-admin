@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { CopyContacts } from "@/components/entities/CopyContacts";
+import { SiteSourceCell } from "@/components/entities/EntityParts";
 import { Pager, SearchForm } from "@/components/entities/Search";
 import { Badge, Card, PageHeader, Table } from "@/components/ui";
 import { pageAuth } from "@/lib/auth/guard";
@@ -13,12 +14,13 @@ import { sortParam, tableSort } from "@/lib/entities/sort";
 import { AREA_VALUES, areaOptions, NAPA_VALUES, napaOptions, placeText } from "@/lib/geo/filters";
 import { SKILLS } from "@/lib/skills";
 import { fmtDate, fmtInt } from "@/lib/format";
+import { CHANNEL_LABELS } from "@/lib/metrics/marketing";
 
 export const metadata: Metadata = { title: "מועמדים" };
 export const dynamic = "force-dynamic";
 
 const ACTION = "/candidates";
-const KEYS = ["q", "district", "area", "napa", "skill", "city", "account", "cv", "fast", "applied", "from", "to", "sort", "dir", "page"];
+const KEYS = ["q", "district", "area", "napa", "skill", "city", "account", "cv", "fast", "applied", "channel", "from", "to", "sort", "dir", "page"];
 
 export default async function CandidatesPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const search = await searchParams;
@@ -45,6 +47,7 @@ export default async function CandidatesPage({ searchParams }: { searchParams: P
     cv: filters.cv,
     fast: filters.fast,
     applied: filters.applied,
+    channel: filters.channel ?? "",
     from: filters.fromDay,
     to: filters.toDay,
   };
@@ -65,6 +68,12 @@ export default async function CandidatesPage({ searchParams }: { searchParams: P
           { kind: "select", name: "cv", label: 'קו"ח', options: [{ value: "yes", label: 'יש קו"ח' }, { value: "no", label: 'אין קו"ח' }] },
           { kind: "select", name: "fast", label: "הגשה מהירה", options: [{ value: "yes", label: "הגשה מהירה" }, { value: "no", label: "לא הגשה מהירה" }] },
           { kind: "select", name: "applied", label: "הגשות", options: [{ value: "yes", label: "הגישו" }, { value: "no", label: "לא הגישו" }] },
+          {
+            kind: "select",
+            name: "channel",
+            label: "מקור (GA)",
+            options: [...options.channels.map((c) => ({ value: c, label: CHANNEL_LABELS[c] ?? c })), { value: "none", label: "לא זוהה" }],
+          },
           { kind: "date", name: "from", label: "נוספו מתאריך" },
           { kind: "date", name: "to", label: "עד תאריך" },
         ]}
@@ -78,6 +87,7 @@ export default async function CandidatesPage({ searchParams }: { searchParams: P
             { label: "Account", sort: "account" },
             { label: 'קו"ח', sort: "cv" },
             { label: "הגשה מהירה", sort: "fast" },
+            { label: "מקור (GA)", sort: "source" },
             { label: "הגשות", sort: "applications" },
             { label: "נוצר", sort: "created" },
             { label: "הגשה אחרונה", sort: "last" },
@@ -109,6 +119,10 @@ export default async function CandidatesPage({ searchParams }: { searchParams: P
               <td className="px-3 py-2 text-xs">{c.accountName ?? "—"}</td>
               <td className="px-3 py-2">{c.hasCv ? <Badge tone="accent">יש</Badge> : <span className="text-muted">—</span>}</td>
               <td className="px-3 py-2">{c.fastApply ? <Badge tone="accent">כן</Badge> : <span className="text-muted">—</span>}</td>
+              <td className="px-3 py-2">
+                <SiteSourceCell source={c.siteSource} />
+                {c.siteSource ? <p className="mt-1 text-xs text-muted">{c.siteSource.basis === "application" ? "לפי ההגשה המהירה" : "לפי ההרשמה"}</p> : null}
+              </td>
               <td className="px-3 py-2 tabular-nums">{fmtInt(c.applications)}</td>
               <td className="whitespace-nowrap px-3 py-2 tabular-nums">{c.createdAt ? fmtDate(c.createdAt) : "—"}</td>
               <td className="whitespace-nowrap px-3 py-2 tabular-nums">{c.lastApplicationAt ? fmtDate(c.lastApplicationAt) : "—"}</td>

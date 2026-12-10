@@ -73,7 +73,7 @@ export default async function TalentPage({ searchParams }: { searchParams: Promi
             hint={`${fmtInt(t.cambium)} מתוכם ב-Account קמביום · ${fmtPercent(t.withCv, t.candidates)} עם קו"ח`}
             info={EXPLAIN.candidates}
           />
-          <StatCard label="מועמדים חדשים" value={fmtInt(t.newInRange)} hint="נוספו ל-Salesforce בטווח" info={EXPLAIN.newCandidates} />
+          <StatCard label="מועמדים חדשים" value={fmtInt(t.newInRange)} hint={`נוספו ל-Salesforce בטווח · ${fmtInt(t.newWithCv)} עם קו"ח`} info={EXPLAIN.newCandidates} />
           <StatCard
             label="מועמדים פעילים"
             value={fmtInt(t.active)}

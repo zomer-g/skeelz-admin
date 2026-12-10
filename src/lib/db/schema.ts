@@ -759,6 +759,51 @@ export const applicationSource = pgTable(
   (t) => [index("application_source_channel_idx").on(t.channelGroup)],
 );
 
+/**
+ * The site's sign-up events per minute (sign_up_first_phase_complete / sign_up_second_phase_complete), with
+ * the session's source, for matching each registered candidate's Contact to where they came from
+ * (src/lib/metrics/candidate-source.ts). Pulled with the GA sync.
+ */
+export const gaSignupMinute = pgTable(
+  "ga_signup_minute",
+  {
+    minute: ts("minute").notNull(),
+    eventName: text("event_name").notNull(),
+    source: text("source").notNull(),
+    medium: text("medium").notNull(),
+    campaign: text("campaign").notNull(),
+    channelGroup: text("channel_group").notNull(),
+    deviceCategory: text("device_category").notNull(),
+    eventCount: integer("event_count").notNull(),
+  },
+  (t) => [primaryKey({ name: "ga_signup_minute_pk", columns: [t.minute, t.eventName, t.source, t.medium, t.campaign, t.channelGroup, t.deviceCategory] })],
+);
+
+/**
+ * Where a registered candidate (a Contact without הגשה מהירה) came from: the GA sign-up event matched to
+ * the Contact's creation by minute (src/lib/metrics/candidate-source.ts). Rebuilt after every GA sync.
+ * A quick-apply candidate's source is its first application's (application_source), not kept here.
+ */
+export const candidateSource = pgTable(
+  "candidate_source",
+  {
+    contactId: varchar("contact_id", { length: 18 }).primaryKey(),
+    eventName: text("event_name").notNull(),
+    minute: ts("minute").notNull(),
+    /** Seconds from the Contact's creation to the middle of the GA minute. */
+    deltaSeconds: integer("delta_seconds").notNull(),
+    source: text("source").notNull(),
+    medium: text("medium").notNull(),
+    campaign: text("campaign").notNull(),
+    channelGroup: text("channel_group").notNull(),
+    deviceCategory: text("device_category").notNull(),
+    /** Another sign-up with different attributes was just as close: the attributes may belong to it. */
+    ambiguous: boolean("ambiguous").notNull(),
+    matchedAt: ts("matched_at").notNull().defaultNow(),
+  },
+  (t) => [index("candidate_source_channel_idx").on(t.channelGroup)],
+);
+
 /* -------------------------------------------------------------- campaigns */
 
 /** Editor-maintained details of a campaign, keyed by its UTM campaign name. */

@@ -9,6 +9,7 @@ import {
   gaChannelDaily,
   gaEventDaily,
   gaPageDaily,
+  gaSignupMinute,
   gtmVersions,
   smoovCampaigns,
   smoovCampaignStats,
@@ -23,6 +24,7 @@ import { runSmoovPush, smoovPushConfigured, smoovPushDue } from "@/lib/smoov/pus
 import { logError, safeErrorMessage } from "@/lib/log";
 import { gaMinuteToUtc, rebuildApplicationSources, stripMarks } from "@/lib/metrics/attribution";
 import { APPLIED_EVENTS, APPLIED_EVENTS_SINCE } from "@/lib/metrics/jobs";
+import { rebuildCandidateSources, SIGNUP_EVENTS, SIGNUP_SINCE } from "@/lib/metrics/candidate-source";
 
 /**
  * Google Analytics, Tag Manager and SMOOV into Postgres. Separate from the
@@ -228,8 +230,53 @@ async function syncGa4(): Promise<{ rows: number; note: string }> {
   await saveState("GA4", { rowCount: n });
   // Salesforce applications created since the last run get their source now, older ones are re-checked.
   const sources = await rebuildApplicationSources();
-  const matched = `application sources: ${sources.matched}/${sources.applications} matched${sources.ambiguous ? `, ${sources.ambiguous} ambiguous` : ""}`;
+  total += await syncSignupMinutes(today);
+  const people = await rebuildCandidateSources();
+  const matched =
+    `application sources: ${sources.matched}/${sources.applications} matched${sources.ambiguous ? `, ${sources.ambiguous} ambiguous` : ""}` +
+    ` · candidate sign-ups: ${people.matched}/${people.candidates} matched${people.ambiguous ? `, ${people.ambiguous} ambiguous` : ""}`;
   return { rows: total, note: quota == null ? matched : `quota left today: ${quota} · ${matched}` };
+}
+
+/**
+ * The sign-up events per minute with their session's source (ga_signup_minute), for candidate-source.ts.
+ * Kept apart from the daily reports' cursor: the first run reads back to SIGNUP_SINCE, later runs re-read
+ * the last few days before the newest minute kept.
+ */
+async function syncSignupMinutes(today: string): Promise<number> {
+  const db = getDb();
+  const [{ last }] = (await db.select({ last: sql<string | null>`max(${gaSignupMinute.minute})` }).from(gaSignupMinute)) as [{ last: string | null }];
+  let from = last ? addDays(israelDay(new Date(last)), -GA_REFRESH_DAYS) : SIGNUP_SINCE;
+  let total = 0;
+  while (from <= today) {
+    const to = addDays(from, GA_CHUNK_DAYS - 1) < today ? addDays(from, GA_CHUNK_DAYS - 1) : today;
+    const report = await runReport({
+      startDate: from,
+      endDate: to,
+      dimensions: ["dateHourMinute", "eventName", "sessionSource", "sessionMedium", "sessionCampaignName", "sessionDefaultChannelGroup", "deviceCategory"],
+      metrics: ["eventCount"],
+      dimensionFilter: { filter: { fieldName: "eventName", inListFilter: { values: [...SIGNUP_EVENTS] } } },
+    });
+    await db.transaction(async (tx) => {
+      await tx.delete(gaSignupMinute).where(and(gte(gaSignupMinute.minute, israelMidnight(from)), lt(gaSignupMinute.minute, israelMidnight(addDays(to, 1)))));
+      await insertChunks(
+        (rows) => tx.insert(gaSignupMinute).values(rows).onConflictDoNothing(),
+        report.rows.map((r) => ({
+          minute: gaMinuteToUtc(r.dims.dateHourMinute!),
+          eventName: r.dims.eventName!,
+          source: stripMarks(r.dims.sessionSource!),
+          medium: stripMarks(r.dims.sessionMedium!),
+          campaign: stripMarks(r.dims.sessionCampaignName!),
+          channelGroup: r.dims.sessionDefaultChannelGroup!,
+          deviceCategory: r.dims.deviceCategory!,
+          eventCount: r.metrics.eventCount!,
+        })),
+      );
+    });
+    total += report.rows.length;
+    from = addDays(to, 1);
+  }
+  return total;
 }
 
 async function syncGtm(): Promise<{ rows: number; note: string }> {

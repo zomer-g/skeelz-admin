@@ -134,7 +134,7 @@ Next.js 16 (App Router) · React 19 · TypeScript · Tailwind 4 · Drizzle ORM +
   mirrored GA report through `src/lib/metrics/ga-report.ts`, shared with the MCP `ga_report`); site applications = `job_application_registered`
   + `job_application_guest` (GTM v14, from 9.11.2026; fired only when the site accepted the application — never count
   `Job_application_click_1`), each SF site application matched to its GA source by job + type + minute
-  (`src/lib/metrics/attribution.ts`, tables `ga_application_minute` / `application_source`, docs in `docs/applications-tab.md`) · `/campaigns` (with campaigns from send to apply, `CampaignFunnel`, SMOOV + GA). A job has two pages: `/jobs/[id]`
+  (`src/lib/metrics/attribution.ts`, tables `ga_application_minute` / `application_source`, docs in `docs/applications-tab.md`; candidates likewise on `/candidates`: quick apply by their first application, registered by the sign-up event per minute, `src/lib/metrics/candidate-source.ts`, `ga_signup_minute` / `candidate_source`, docs/entities.md) · `/campaigns` (with campaigns from send to apply, `CampaignFunnel`, SMOOV + GA). A job has two pages: `/jobs/[id]`
   (dashboard analytics) and `/positions/[id]` (the entity card, under מעסיקים) — entity pages link to `/positions`.
 - **Entities** (`/applications`, `/companies`, `/positions` (jobs list, outreach included), `/candidates`, `/emails`, `/cvs`, `/leads`, `/payments` — the SF "מעקב תשלומים" list view, read-only; code in `src/lib/entities/`, docs in `docs/entities.md`): URL-driven
   GET search forms, 50 per page, each sortable by column (`?sort=&dir=`, `src/lib/entities/sort.ts`: a list declares its

@@ -32,6 +32,8 @@ export interface TalentMetrics {
   /** Of the pool, those in the Cambium candidate Account(s). */
   cambium: number;
   newInRange: number;
+  /** Of the new ones, those with the קו"ח checkbox (`CV__c`). */
+  newWithCv: number;
   active: number;
   /** Candidates with an application in the scope, created in the range. */
   applicants: number;
@@ -115,6 +117,7 @@ async function queryTalentMetrics(p: DashboardParams): Promise<TalentMetrics> {
          SELECT c.account,
                 count(*) AS candidates,
                 count(*) FILTER (WHERE ${inRange("c.created_date")}) AS new_in_range,
+                count(*) FILTER (WHERE ${inRange("c.created_date")} AND c.has_cv) AS new_with_cv,
                 count(*) FILTER (WHERE ${active}) AS active,
                 count(*) FILTER (WHERE c.applied_n IS NOT NULL) AS applicants,
                 count(*) FILTER (WHERE c.applied_n IS NOT NULL AND c.applied_earlier) AS returning,
@@ -153,6 +156,7 @@ async function queryTalentMetrics(p: DashboardParams): Promise<TalentMetrics> {
     candidates: sum("candidates"),
     cambium: accountsRaw.filter((a) => String(a.account).startsWith(CAMBIUM_ACCOUNT_PREFIX)).reduce((s, a) => s + n(a.candidates), 0),
     newInRange: sum("new_in_range"),
+    newWithCv: sum("new_with_cv"),
     active: sum("active"),
     applicants: sum("applicants"),
     returning: sum("returning"),
