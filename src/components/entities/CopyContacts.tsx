@@ -3,12 +3,16 @@
 import { useRef, useState } from "react";
 import { buttonClass } from "@/components/ui";
 
+type Kind = "email" | "emailLines" | "phone" | "people";
+
 /**
  * Hands over the contact details behind the current search — every match, not
  * the page on screen. Emails come back comma-separated (what a mail client's
  * "To" field wants) and phones one per line (what a spreadsheet or a calling
  * round wants). "מיילים לאקסל" hands the same emails one per line, so a
- * spreadsheet (or a SMOOV import file) gets one address per cell. When the browser refuses the clipboard, the list is shown in a
+ * spreadsheet (or a SMOOV import file) gets one address per cell. `withNames` adds "שמות ותאריכים": one
+ * tab-separated line per record with a header (name, job, dates), to paste into a spreadsheet or pass to an
+ * employer — the route decides the columns. When the browser refuses the clipboard, the list is shown in a
  * box to copy by hand instead of failing silently.
  */
 export function CopyContacts({
@@ -16,6 +20,7 @@ export function CopyContacts({
   total,
   endpoint = "/api/candidates/contacts",
   subject,
+  withNames = false,
 }: {
   query: string;
   total: number;
@@ -23,14 +28,16 @@ export function CopyContacts({
   endpoint?: string;
   /** What the buttons hand over, e.g. "האנשים של כל 120 הקבצים בחיפוש". */
   subject?: string;
+  /** Also offer name-and-date lines (`field=people`); the route must answer it. */
+  withNames?: boolean;
 }) {
   const [message, setMessage] = useState("");
-  const [busy, setBusy] = useState<"email" | "emailLines" | "phone" | null>(null);
+  const [busy, setBusy] = useState<Kind | null>(null);
   const [fallback, setFallback] = useState("");
   const box = useRef<HTMLTextAreaElement>(null);
 
-  async function copy(kind: "email" | "emailLines" | "phone") {
-    const field = kind === "phone" ? "phone" : "email";
+  async function copy(kind: Kind) {
+    const field = kind === "emailLines" ? "email" : kind;
     setBusy(kind);
     setMessage("");
     setFallback("");
@@ -42,14 +49,14 @@ export function CopyContacts({
         return;
       }
       if (!res.ok) throw new Error(res.status === 401 ? "signed out" : `status ${res.status}`);
-      const data: { values: string[]; label: string; count: number; truncated: boolean; limit: number; limited?: boolean; left_out?: number } =
+      const data: { values: string[]; label: string; count: number; truncated: boolean; limit: number; limited?: boolean; left_out?: number; header?: string | null } =
         await res.json();
       if (!data.count) {
         setMessage(data.limited ? "הגעת למגבלת הייצוא היומית; מנהל המערכת קיבל הודעה." : `אין ${data.label} ברשימה הזו.`);
         return;
       }
 
-      const text = kind === "email" ? data.values.join(", ") : data.values.join("\n");
+      const text = kind === "email" ? data.values.join(", ") : [...(data.header ? [data.header] : []), ...data.values].join("\n");
       const note = data.limited
         ? ` (${(data.left_out ?? 0).toLocaleString("he-IL")} נוספים לא הועתקו — זו המגבלה היומית; מנהל המערכת קיבל הודעה)`
         : data.truncated
@@ -87,8 +94,13 @@ export function CopyContacts({
         <button type="button" className={buttonClass("secondary", "sm")} onClick={() => copy("phone")} disabled={busy !== null}>
           {busy === "phone" ? "מעתיק…" : "טלפונים"}
         </button>
+        {withNames ? (
+          <button type="button" className={buttonClass("secondary", "sm")} onClick={() => copy("people")} disabled={busy !== null}>
+            {busy === "people" ? "מעתיק…" : "שמות ותאריכים"}
+          </button>
+        ) : null}
       </div>
-      <p className="mt-2 text-xs text-muted">מיילים מופרדים בפסיק (לשדה הנמענים); מיילים לאקסל וטלפונים שורה לכל אחד, כל ערך בתא משלו. כל העתקה נרשמת ביומן הפעילות ונספרת במגבלת הייצוא היומית.</p>
+      <p className="mt-2 text-xs text-muted">מיילים מופרדים בפסיק (לשדה הנמענים); מיילים לאקסל וטלפונים שורה לכל אחד, כל ערך בתא משלו.{withNames ? " שמות ותאריכים: שורה לכל הגשה עם שם, משרה, חברה ותאריכים, בעמודות נפרדות באקסל, בלי מייל וטלפון." : ""} כל העתקה נרשמת ביומן הפעילות ונספרת במגבלת הייצוא היומית.</p>
       <p role="status" className="mt-2 min-h-[1.25rem] text-sm font-medium text-accent-dark">
         {message}
       </p>

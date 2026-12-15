@@ -146,7 +146,7 @@ Next.js 16 (App Router) · React 19 · TypeScript · Tailwind 4 · Drizzle ORM +
   **Copying contact details:** `/candidates` hands over the emails or phones behind the *whole* filter (not the page) through
   `/api/candidates/contacts` + `CopyContacts` — `candidateFilters()` parses the URL once for both the page and that route, each
   value appears once (phones compared by digits), it stops at 5,000, and every copy writes `candidates.contacts_copied` with the
-  filter and the count. **Daily export budget** (`src/lib/security/exports.ts`): those counts, `cvs.contacts_copied`, `payments.exported` and
+  filter and the count. **Daily export budget** (`src/lib/security/exports.ts`): those counts, `cvs.contacts_copied`, `applications.contacts_copied` (`/pipeline/active`: emails, phones or name-and-date lines of every case behind the filter, `/api/pipeline/active/contacts`, the page's own `cases.ts`), `payments.exported` and
   `mcp.people_listed` (every MCP tool that returns people declares `people(result)`), `api.people_listed` (API keys with
   `people:read`, under the issuer) and `records.shown` (every list screen of people, through `peopleScreen` in
   `src/lib/security/people-screen.tsx`: each person once a day, `countNewRows`; past the limit the screen shows the refusal) are summed per user per Israel day:

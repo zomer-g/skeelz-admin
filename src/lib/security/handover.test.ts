@@ -20,7 +20,7 @@ describe("hand-overs of personal data are logged strictly and serialised", () =>
     assert.doesNotMatch(code, /writeAudit\(userEmail, FILE_OPENED/);
   });
 
-  for (const route of ["candidates", "cvs", "emails", "outreach/[id]"]) {
+  for (const route of ["candidates", "cvs", "emails", "outreach/[id]", "pipeline/active"]) {
     it(`/api/${route}/contacts counts under the export lock, strictly`, () => {
       const code = read("app", "api", ...route.split("/"), "contacts", "route.ts");
       assert.match(code, /return guardedExport\(user\.email,/);

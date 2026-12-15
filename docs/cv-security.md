@@ -56,6 +56,7 @@
 | צפייה במסך | `page.view` עם הכתובת והמסננים | `/admin/audit` |
 | העתקת פרטי קשר מרשימת המועמדים | `candidates.contacts_copied`: המסנן ומספר הפרטים | `/admin/audit` |
 | העתקת פרטי קשר מרשימת כתובות המייל | `emails.contacts_copied`: המסנן ומספר הפרטים | `/admin/audit` |
+| העתקת מיילים, טלפונים או שמות ותאריכים מרשימת ההגשות (`/pipeline/active`) | `applications.contacts_copied`: המסנן, מספר הפרטים ומזהי ההגשות ואנשי הקשר | `/admin/audit` |
 | העתקת פרטי קשר מרשימת קורות החיים | `cvs.contacts_copied`: המסנן (כולל חיפוש בתוך הקבצים, תחום ומחוז), מספר הקבצים ומספר הפרטים | `/admin/audit` |
 | אנשים שכלי MCP החזיר | `mcp.people_listed`: הכלי, מספר האנשים, ומזהי הרשומות והמיילים שבתשובה (עד 200, `ids`; לצד `mcp.call`) | `/admin/security`, `/admin/audit` |
 | אנשים שנמסרו ב-API | `api.people_listed` (על מי שהנפיק את המפתח): המפתח, הנתיב והפרמטרים, מספר האנשים ומזהי הרשומות (`ids`) | `/admin/security`, `/admin/audit`, `/admin/api/<id>` |

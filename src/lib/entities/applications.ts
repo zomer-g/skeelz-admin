@@ -271,6 +271,21 @@ export async function loadApplicationStatusRows(f: ApplicationFilters): Promise<
   }));
 }
 
+/** The candidate's phone on each of these applications (the application's own, else the Contact's mobile), for copying. */
+export async function loadApplicationPhones(ids: readonly string[]): Promise<Map<string, string>> {
+  const safe = ids.filter(isSfId);
+  if (!safe.length) return new Map();
+  const out = new Map<string, string>();
+  for (let i = 0; i < safe.length; i += 1000) {
+    const rows = await run(sql`
+      SELECT a.id, coalesce(nullif(a.data->>'ContactMobile', ''), nullif(a.data->>'ContactPhone', ''), nullif(ct.data->>'MobilePhone', ''), nullif(ct.data->>'Phone', '')) AS phone
+        FROM sf_case a LEFT JOIN sf_contact ct ON ct.id = a.contact_id
+       WHERE a.id IN ${safe.slice(i, i + 1000)}`);
+    for (const r of rows) if (r.phone) out.set(String(r.id), String(r.phone));
+  }
+  return out;
+}
+
 /** Statuses, owners and reject reasons in use, most common first, for the filter menus. */
 export async function loadApplicationFilterOptions(): Promise<{
   statuses: string[];
