@@ -8,9 +8,10 @@ import { pageAuth } from "@/lib/auth/guard";
 import { peopleScreen } from "@/lib/security/people-screen";
 import { formatDay, rangeQuery, viewPath } from "@/lib/dashboard/params";
 import { fmtDate, fmtInt, fmtRelative } from "@/lib/format";
-import { FILTER_KEYS, reachedAt, SF_STAGES, STAGES, STALE_DAYS, type FunnelApp } from "@/lib/metrics/funnel";
-import { loadStatusHistories, statusEvents, statusRank, type StatusEvent } from "@/lib/metrics/statuses";
-import { Field, linkBuilder, loadPipeline, PipelineFilters, PipelineNav } from "../shared";
+import { FILTER_KEYS, SF_STAGES, STAGES, STALE_DAYS } from "@/lib/metrics/funnel";
+import { CopyContacts } from "@/components/entities/CopyContacts";
+import { Field, linkBuilder, PipelineFilters, PipelineNav } from "../shared";
+import { activeCases, STATES } from "./cases";
 
 export const metadata: Metadata = { title: "הגשות · פעילות כרגע" };
 export const dynamic = "force-dynamic";
@@ -18,29 +19,13 @@ export const dynamic = "force-dynamic";
 const PATH = "/pipeline/active";
 const PARAM_KEYS = ["range", "from", "to", "scope", "anchor", "state", "basis", "now", "moved", ...FILTER_KEYS];
 const MAX_ROWS = 200;
-const NO_STATUS = "ללא סטטוס";
 
 type Search = Record<string, string | string[] | undefined>;
-type State = "active" | "stuck" | "all" | "any";
-
-const STATES: { key: State; label: string; title: string }[] = [
-  { key: "active", label: "בתהליך", title: "מקרים בתהליך" },
-  { key: "stuck", label: "תקועים", title: "מקרים תקועים" },
-  { key: "all", label: "כל הפתוחים", title: "מקרים פתוחים" },
-  { key: "any", label: "הכל (גם השמות וסגורים)", title: "כל ההגשות" },
-];
 
 const BASES = [
   { key: "application", label: "לפי תאריך הגשה", hint: "הגשות שהגיעו לשלב שנבחר בטווח" },
   { key: "event", label: "לפי תאריך אירוע", hint: "הגשות שהסטטוס שלהן השתנה בטווח (או שנוצרו בו), לא משנה מתי הוגשו" },
 ] as const;
-
-/** When the case last moved: its last change in Salesforce, its first contact or its creation. */
-function lastMove(a: FunnelApp): Date {
-  return new Date(Math.max(a.fact.createdAt.getTime(), a.attrs?.lastChangeAt?.getTime() ?? 0, a.fact.firstTouchAt?.getTime() ?? 0));
-}
-
-const one = (v: string | string[] | undefined) => (typeof v === "string" ? v : "");
 
 /**
  * Applications tab, the cases view. Application basis: the cases that reached the anchor stage in
@@ -57,58 +42,9 @@ export default async function ActivePage({ searchParams }: { searchParams: Promi
   const people = await peopleScreen(auth.user.email, path);
   if (!people.ok) return people.render;
 
-  const [p, histories] = await Promise.all([loadPipeline(search, "all"), loadStatusHistories()]);
-  const { params, filters, filtered, freshness, anchor, anchorStage, anchorIsSite, timeline, options } = p;
-  const basis = params.basis;
+  const { p, basis, statusOptions, nowStatus, moved, counts, defaultState, state, showChange, rows } = await activeCases(search);
+  const { params, filters, freshness, anchorStage, anchorIsSite, timeline, options } = p;
   const { current, hrefWith } = linkBuilder(PATH, search, PARAM_KEYS);
-  const inRange = (d: Date) => d >= params.from && d < params.to;
-
-  // Every status an application is or was in, for the two status selects.
-  const known = new Set<string>();
-  const withEvents = filtered.map((a) => {
-    const events = statusEvents(a.fact, histories.get(a.fact.id));
-    for (const e of events) known.add(e.status);
-    known.add(a.status ?? NO_STATUS);
-    return { a, events };
-  });
-  const statusOptions = [...known].sort((x, y) => statusRank(x) - statusRank(y) || x.localeCompare(y, "he"));
-  const nowStatus = known.has(one(search.now)) ? one(search.now) : "";
-  const moved = known.has(one(search.moved)) ? one(search.moved) : "";
-
-  const sfStart = anchorIsSite ? 0 : SF_STAGES.indexOf(anchor as (typeof SF_STAGES)[number]);
-  const base = withEvents.flatMap(({ a, events }) => {
-    const inPeriod = events.filter((e) => inRange(e.at));
-    if (basis === "event") {
-      if (!inPeriod.length) return [];
-    } else {
-      const at = reachedAt(a, sfStart);
-      if (at === null || !inRange(at)) return [];
-    }
-    if (nowStatus && (a.status ?? NO_STATUS) !== nowStatus) return [];
-    if (moved && !inPeriod.some((e) => e.status === moved)) return [];
-    // The change to show: the last one into the chosen status, else the last one in the range.
-    const shown: StatusEvent | null = (moved ? inPeriod.filter((e) => e.status === moved) : inPeriod).at(-1) ?? null;
-    return [{ a, shown, moved: lastMove(a) }];
-  });
-
-  const isOpen = (o: FunnelApp["outcome"]) => o === "active" || o === "stuck";
-  const counts: Record<State, number> = {
-    active: base.filter((r) => r.a.outcome === "active").length,
-    stuck: base.filter((r) => r.a.outcome === "stuck").length,
-    all: base.filter((r) => isOpen(r.a.outcome)).length,
-    any: base.length,
-  };
-  const defaultState: State = nowStatus || moved || basis === "event" ? "any" : "active";
-  const asked = one(search.state);
-  const state: State = STATES.some((s) => s.key === asked) ? (asked as State) : defaultState;
-  const showChange = basis === "event" || Boolean(moved);
-  const rows = base
-    .filter((r) => (state === "any" ? true : state === "all" ? isOpen(r.a.outcome) : r.a.outcome === state))
-    .sort((x, y) =>
-      showChange
-        ? (y.shown?.at.getTime() ?? 0) - (x.shown?.at.getTime() ?? 0)
-        : y.a.level - x.a.level || y.moved.getTime() - x.moved.getTime(),
-    );
   await people.shown(rows.slice(0, MAX_ROWS).map(({ a }) => ({ contactId: a.fact.contactId, id: a.fact.id })));
 
   const statusSelect = (name: string, label: string, value: string) => (
@@ -245,6 +181,15 @@ export default async function ActivePage({ searchParams }: { searchParams: Promi
           ))}
         </Table>
         {rows.length > MAX_ROWS ? <p className="mt-3 text-xs text-muted">מוצגים {MAX_ROWS} הראשונים. אפשר לצמצם במסננים או בטווח.</p> : null}
+        {rows.length ? (
+          <CopyContacts
+            endpoint="/api/pipeline/active/contacts"
+            query={current.toString()}
+            total={rows.length}
+            subject={`כל ${fmtInt(rows.length)} ההגשות ברשימה`}
+            withNames
+          />
+        ) : null}
         {showChange ? (
           <p className="mt-3 text-xs text-muted">
             השינויים לפי היסטוריית הסטטוסים ב-Salesforce, שנשמרת מ-13.3.2025; הגשה נחשבת גם כמי שעברה לסטטוס שבו נוצרה, ביום שנוצרה.

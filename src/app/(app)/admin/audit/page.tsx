@@ -55,6 +55,7 @@ const ACTION_LABELS: Record<string, string> = {
   "candidates.contacts_copied": "העתקת פרטי קשר של מועמדים",
   "cvs.contacts_copied": "העתקת פרטי קשר מרשימת קורות החיים",
   "emails.contacts_copied": "העתקת פרטי קשר מרשימת כתובות הדוא״ל",
+  "applications.contacts_copied": "העתקת פרטי קשר או שמות מרשימת ההגשות",
   "report.exported": "הורדת טבלה, רשימה או גרף",
   "payments.exported": "הורדת רשימת מעקב תשלומים",
   "text.updated": "עדכון טקסט",
